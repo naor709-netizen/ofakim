@@ -30,6 +30,10 @@
   --parent-light: var(--parent-l);
   --parent-lighter: var(--parent-ll);
 
+  /* הורות משותפת — פלטפורמה נפרדת (/coparent) */
+  --cp: #2F6F72; --cp-d: #1D4C4F; --cp-dd: #0E2E30;
+  --cp-l: #A8D3D2; --cp-ll: #E6F2F1;
+
   /* בוט */
   --bot: #7F77DD; --bot-d: #534AB7; --bot-ll: #EEEDFE;
   --bot-primary: var(--bot);
@@ -164,6 +168,8 @@ button:active { transform: scale(0.98); }
 .btn-v3.parent { background: var(--parent); color:#fff; border-color: var(--parent); }
 .btn-v3.parent:hover { background: var(--parent-d); }
 .btn-v3.ghost { background: transparent; border-color: transparent; }
+.btn-v3.cp { background: var(--cp); color:#fff; border-color: var(--cp); }
+.btn-v3.cp:hover { background: var(--cp-d); }
 
 /* Form fields */
 .f-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
