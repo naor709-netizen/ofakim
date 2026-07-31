@@ -16,6 +16,7 @@ const NAV = [
   { href: '/purchases', label: 'רכישות', icon: '◇' },
   { href: '/expenses', label: 'הוצאות', icon: '₪' },
   { href: '/messages', label: 'הודעות', icon: '✉' },
+  { href: '/export', label: 'ייצוא', icon: '⎙' },
   { href: '/settings', label: 'הגדרות', icon: '⚙' },
 ];
 
