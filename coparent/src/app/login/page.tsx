@@ -17,7 +17,7 @@ export default function CoParentLoginPage() {
     setError("");
     const { error } = await supabase.auth.signInWithOtp({
       email: clean,
-      options: { emailRedirectTo: `${window.location.origin}/coparent/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     setLoading(false);
     if (error) {

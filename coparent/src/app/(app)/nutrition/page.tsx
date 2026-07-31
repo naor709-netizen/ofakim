@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useCoParent } from "@/components/coparent/Shell";
-import { useLiveQuery } from "@/components/coparent/useLiveQuery";
-import EntryCard, { IconAction } from "@/components/coparent/EntryCard";
+import { useCoParent } from "@/components/Shell";
+import { useLiveQuery } from "@/components/useLiveQuery";
+import EntryCard, { IconAction } from "@/components/EntryCard";
 import {
   AddButton, Card, ChipPicker, DayNav, EmptyState, NoteInput, SectionTitle, Sheet,
-} from "@/components/coparent/ui";
+} from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import {
   createEntry, deleteEntry, listEntries,

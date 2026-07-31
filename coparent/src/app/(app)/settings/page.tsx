@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCoParent } from "@/components/coparent/Shell";
-import { Card, SectionTitle } from "@/components/coparent/ui";
-import { IconAction } from "@/components/coparent/EntryCard";
+import { useCoParent } from "@/components/Shell";
+import { Card, SectionTitle } from "@/components/ui";
+import { IconAction } from "@/components/EntryCard";
 import { useToast } from "@/components/Toast";
 import { otherParent, signOut, updateFamily, updateMyName } from "@/lib/coparent";
 
@@ -147,7 +147,7 @@ export default function CoParentSettingsPage() {
             borderRadius: "var(--r-md)", padding: 12, marginBottom: 14,
           }}>
             <div style={{ fontSize: 12, color: "var(--cp-d)", marginBottom: 8, lineHeight: 1.6 }}>
-              קוד ההזמנה להורה השני. הוא נכנס ל-<span dir="ltr">/coparent</span>, בוחר ״הצטרפות עם קוד״ ומזין אותו.
+              קוד ההזמנה להורה השני. הוא נכנס לכתובת של האתר, בוחר ״הצטרפות עם קוד״ ומזין אותו.
             </div>
             <div style={{
               fontFamily: "var(--font-mono)", fontSize: 20, letterSpacing: "0.3em",
@@ -182,7 +182,7 @@ export default function CoParentSettingsPage() {
           <IconAction
             label="⏻"
             title="יציאה"
-            onClick={async () => { await signOut(); router.replace("/coparent/login"); }}
+            onClick={async () => { await signOut(); router.replace("/login"); }}
           />
         </div>
       </Card>

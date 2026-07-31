@@ -22,11 +22,11 @@ export default function CoParentSetupPage() {
     (async () => {
       const user = await getUser();
       if (cancelled) return;
-      if (!user) { router.replace("/coparent/login"); return; }
+      if (!user) { router.replace("/login"); return; }
 
       const ctx = await loadContext();
       if (cancelled) return;
-      if (ctx) { router.replace("/coparent"); return; }
+      if (ctx) { router.replace("/"); return; }
 
       setMyName(user.email?.split("@")[0] ?? "");
       setReady(true);
@@ -45,7 +45,7 @@ export default function CoParentSetupPage() {
     });
     setBusy(false);
     if (error) { setError(translate(error)); return; }
-    router.replace("/coparent");
+    router.replace("/");
   }
 
   async function submitJoin() {
@@ -55,7 +55,7 @@ export default function CoParentSetupPage() {
     const { error } = await joinFamily(code, myName);
     setBusy(false);
     if (error) { setError(translate(error)); return; }
-    router.replace("/coparent");
+    router.replace("/");
   }
 
   if (!ready) {
@@ -198,7 +198,7 @@ export default function CoParentSetupPage() {
           <button
             className="btn-v3 ghost"
             style={{ fontSize: 11.5, color: "var(--ink4)" }}
-            onClick={async () => { await signOut(); router.replace("/coparent/login"); }}
+            onClick={async () => { await signOut(); router.replace("/login"); }}
           >
             יציאה מהחשבון
           </button>

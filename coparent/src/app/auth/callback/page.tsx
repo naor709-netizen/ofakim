@@ -15,7 +15,7 @@ export default function CoParentAuthCallbackPage() {
     async function route() {
       const ctx = await loadContext();
       if (cancelled) return;
-      router.replace(ctx ? "/coparent" : "/coparent/setup");
+      router.replace(ctx ? "/" : "/setup");
     }
 
     (async () => {
@@ -65,7 +65,7 @@ export default function CoParentAuthCallbackPage() {
           <>
             <div style={{ fontSize: 34, marginBottom: 10 }} aria-hidden>🚫</div>
             <p style={{ fontSize: 13.5, color: "var(--ink2)", lineHeight: 1.7, marginBottom: 16 }}>{error}</p>
-            <button className="btn-v3 cp" onClick={() => router.replace("/coparent/login")}>
+            <button className="btn-v3 cp" onClick={() => router.replace("/login")}>
               בקשת קישור חדש
             </button>
           </>

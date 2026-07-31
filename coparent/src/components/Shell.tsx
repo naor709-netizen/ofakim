@@ -19,7 +19,7 @@ export function useCoParent(): ShellState {
 }
 
 const TABS = [
-  { href: "/coparent", label: "היום", icon: "☀️" },
+  { href: "/", label: "היום", icon: "☀️" },
   ...MODULE_LIST.map(m => ({ href: m.href, label: m.short, icon: m.icon })),
 ];
 
@@ -41,8 +41,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       if (!next) {
         // loadContext returns null both for "signed out" and "no family yet";
-        // /coparent/setup tells the two apart and routes on to login.
-        router.replace("/coparent/setup");
+        // /setup tells the two apart and routes on to login.
+        router.replace("/setup");
         return;
       }
       setCtx(next);
@@ -77,9 +77,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Link href="/coparent/settings" style={iconLinkStyle} aria-label="הגדרות">⚙</Link>
+              <Link href="/settings" style={iconLinkStyle} aria-label="הגדרות">⚙</Link>
               <button
-                onClick={async () => { await signOut(); router.replace("/coparent/login"); }}
+                onClick={async () => { await signOut(); router.replace("/login"); }}
                 style={{ ...iconLinkStyle, border: "none" }}
                 aria-label="יציאה"
               >
@@ -93,8 +93,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             display: "flex", gap: 4, overflowX: "auto",
           }}>
             {TABS.map(tab => {
-              const active = tab.href === "/coparent"
-                ? pathname === "/coparent"
+              const active = tab.href === "/"
+                ? pathname === "/"
                 : pathname.startsWith(tab.href);
               return (
                 <Link

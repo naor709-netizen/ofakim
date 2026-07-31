@@ -95,7 +95,7 @@ export const MODULES: Record<CpModule, CpModuleDef> = {
     icon: "🍎",
     color: "#C9762B",
     tint: "#FBF0E4",
-    href: "/coparent/nutrition",
+    href: "/nutrition",
     blurb: "מה אכלה ושתתה, ומתי",
     kinds: [
       { id: "breakfast", label: "ארוחת בוקר" },
@@ -120,7 +120,7 @@ export const MODULES: Record<CpModule, CpModuleDef> = {
     icon: "🛁",
     color: "#2C7F9B",
     tint: "#E6F2F6",
-    href: "/coparent/hygiene",
+    href: "/hygiene",
     blurb: "מקלחת, צחצוח שיניים ושגרה יומית",
     kinds: [
       { id: "shower", label: "מקלחת" },
@@ -144,7 +144,7 @@ export const MODULES: Record<CpModule, CpModuleDef> = {
     icon: "🛒",
     color: "#6B5BC4",
     tint: "#EEECFA",
-    href: "/coparent/purchases",
+    href: "/purchases",
     blurb: "מה צריך לקנות, מי קונה ומה כבר נרכש",
     kinds: [
       { id: "clothing", label: "ביגוד והנעלה" },
@@ -168,7 +168,7 @@ export const MODULES: Record<CpModule, CpModuleDef> = {
     icon: "🩺",
     color: "#A94A6C",
     tint: "#F8E9EF",
-    href: "/coparent/care",
+    href: "/care",
     blurb: "תורים, טיפולים ותרופות קבועות",
     kinds: [
       { id: "doctor", label: "רופא ילדים" },

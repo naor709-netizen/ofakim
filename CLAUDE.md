@@ -30,39 +30,10 @@ Hebrew/RTL annual Gantt + event portal for Ofakim municipality (עיריית א�
 | `/admin/users` | Approve/manage staff (active toggle gates registration) |
 | `/admin/infrastructures` | CRUD venues |
 | `POST /api/bot` | Claude-backed Q&A over events + infrastructures + campuses; regex fallback ([src/app/api/bot/route.ts](src/app/api/bot/route.ts)) |
-| `/coparent/*` | **Separate platform** — see below. Deliberately unlinked from the Ofakim portal. |
 
-## Co-parenting platform (`/coparent`)
-
-A self-contained app for two separated parents to coordinate around one child, and
-nothing else. Shares the Next.js project, Supabase instance and design tokens with
-the portal, but has no route, nav or data overlap with it.
-
-By design there is **no chat**. Every write is a structured entry in one of four
-subjects, with one optional short note (`NOTE_MAX` = 200 chars). Keep it that way —
-a free-text message feed is the thing this platform exists to avoid.
-
-| Route | Purpose |
-|---|---|
-| `/coparent/login`, `/coparent/auth/callback` | Supabase magic-link auth, its own callback (not `/auth/callback`) |
-| `/coparent/setup` | Create a family (child details → 6-char invite code) or join one with a code. Caps at two parents. |
-| `/coparent` | Today: invite banner, allergy strip, per-module tiles, recent activity |
-| `/coparent/nutrition` | Day-scoped meal + drink log; amount scale from הכל to סירבה |
-| `/coparent/hygiene` | Shared daily/weekly routine checklist (`cp_routines`) + ad-hoc entries |
-| `/coparent/purchases` | נדרש → בטיפול → נרכש, who is buying, cost, monthly spend per parent |
-| `/coparent/care` | Appointments + treatments, provider, who accompanies, upcoming vs history |
-| `/coparent/settings` | Child details, allergies, dietary notes, members, invite code, display name |
-
-- **Data layer** — [coparent.ts](src/lib/coparent.ts): types, the four `MODULES` definitions
-  (kinds + statuses + colors), CRUD, family create/join. Adding a subject means adding a
-  `CpModuleDef` and a page; the table does not change.
-- **Schema** — [schema-coparent.sql](src/lib/schema-coparent.sql): `cp_families`, `cp_members`,
-  `cp_routines`, `cp_entries`. RLS is gated on the `cp_is_member()` SECURITY DEFINER helper;
-  joining by invite code goes through the `cp_join_family()` RPC. Realtime on `cp_entries`.
-- **Components** — [Shell.tsx](src/components/coparent/Shell.tsx) (auth/family guard + nav +
-  `useCoParent()`), [useLiveQuery.ts](src/components/coparent/useLiveQuery.ts) (fetch + realtime
-  refresh, used by all five screens), [ui.tsx](src/components/coparent/ui.tsx),
-  [EntryCard.tsx](src/components/coparent/EntryCard.tsx). Color tokens: `--cp*` in globals.css.
+> The `coparent/` directory at the repo root is a **separate Next.js app**, not part of this
+> portal. It has its own package.json, Supabase project and deployment — see
+> [coparent/README.md](coparent/README.md). Nothing here imports from it, or it from here.
 
 ## Domain Model ([src/lib/](src/lib))
 

@@ -2,9 +2,9 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { useCoParent } from "@/components/coparent/Shell";
-import { useLiveQuery } from "@/components/coparent/useLiveQuery";
-import { Card, EmptyState, SectionTitle } from "@/components/coparent/ui";
+import { useCoParent } from "@/components/Shell";
+import { useLiveQuery } from "@/components/useLiveQuery";
+import { Card, EmptyState, SectionTitle } from "@/components/ui";
 import {
   listEntries, listRecent, listRoutines,
   formatDateShort, formatDay, formatTime, kindLabel, statusLabel, statusTone,
