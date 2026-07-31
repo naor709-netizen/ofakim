@@ -1,5 +1,5 @@
 -- ==========================================================
--- Co-parenting platform (/coparent)
+-- Co-parenting app
 -- Shared, child-only coordination space for two separated parents.
 -- Run in Supabase SQL Editor.
 -- ==========================================================
