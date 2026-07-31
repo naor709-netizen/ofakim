@@ -306,14 +306,26 @@ function ReportDocument({
     return map;
   }, [report.custody]);
 
+  const correctionFor = useMemo(() => {
+    const map = new Map<string, CareEntry>();
+    report.care.forEach((e) => {
+      if (e.corrects_id) map.set(e.corrects_id, e);
+    });
+    return map;
+  }, [report.care]);
+
+  // Corrections print beneath the entry they replace, so they are not
+  // also listed as rows of their own.
   const careByDate = useMemo(() => {
     const groups: { date: string; items: CareEntry[] }[] = [];
-    report.care.forEach((entry) => {
-      const key = toDateKey(new Date(entry.occurred_at));
-      const last = groups[groups.length - 1];
-      if (last?.date === key) last.items.push(entry);
-      else groups.push({ date: key, items: [entry] });
-    });
+    report.care
+      .filter((e) => !e.corrects_id)
+      .forEach((entry) => {
+        const key = toDateKey(new Date(entry.occurred_at));
+        const last = groups[groups.length - 1];
+        if (last?.date === key) last.items.push(entry);
+        else groups.push({ date: key, items: [entry] });
+      });
     return groups;
   }, [report.care]);
 
@@ -386,23 +398,55 @@ function ReportDocument({
               </div>
               <table style={tableStyle}>
                 <tbody>
-                  {group.items.map((entry) => (
-                    <tr key={entry.id}>
-                      <td style={{ ...cellStyle, width: 48, fontWeight: 600 }}>
-                        {formatTime(entry.occurred_at)}
-                      </td>
-                      <td style={{ ...cellStyle, width: 90, color: 'var(--ink3)' }}>
-                        {DOMAIN_BY_ID[entry.domain].short}
-                      </td>
-                      <td style={{ ...cellStyle, width: 150 }}>
-                        {careKindLabel(entry.domain, entry.kind)}
-                      </td>
-                      <td style={cellStyle}>{entry.detail ?? ''}</td>
-                      <td style={{ ...cellStyle, width: 100, color: 'var(--ink3)' }}>
-                        {parentName(entry.parent_id)}
-                      </td>
-                    </tr>
-                  ))}
+                  {group.items.map((entry) => {
+                    const correction = correctionFor.get(entry.id) ?? null;
+                    const superseded = Boolean(correction);
+                    const struck: React.CSSProperties = superseded
+                      ? { textDecoration: 'line-through', color: 'var(--ink3)' }
+                      : {};
+
+                    return (
+                      <tr key={entry.id}>
+                        <td style={{ ...cellStyle, width: 48, fontWeight: 600, ...struck }}>
+                          {formatTime(entry.occurred_at)}
+                        </td>
+                        <td style={{ ...cellStyle, width: 90, color: 'var(--ink3)' }}>
+                          {DOMAIN_BY_ID[entry.domain].short}
+                        </td>
+                        <td style={{ ...cellStyle, width: 150, ...struck }}>
+                          {careKindLabel(entry.domain, entry.kind)}
+                        </td>
+                        <td style={{ ...cellStyle, ...struck }}>
+                          {entry.detail ?? ''}
+                          {correction && (
+                            <div
+                              style={{
+                                textDecoration: 'none',
+                                color: 'var(--ink)',
+                                marginTop: 3,
+                                paddingInlineStart: 8,
+                                borderInlineStart: '2px solid var(--warn)',
+                              }}
+                            >
+                              <strong>
+                                {correction.is_retraction ? 'בוטל' : 'תוקן'} על ידי{' '}
+                                {parentName(correction.parent_id)} ב-
+                                {formatDateTime(correction.created_at)}:
+                              </strong>{' '}
+                              {correction.is_retraction
+                                ? correction.detail ?? ''
+                                : `${careKindLabel(correction.domain, correction.kind)} · ${formatTime(
+                                    correction.occurred_at
+                                  )}${correction.detail ? ` · ${correction.detail}` : ''}`}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ ...cellStyle, width: 100, color: 'var(--ink3)' }}>
+                          {parentName(entry.parent_id)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -512,9 +556,10 @@ function ReportDocument({
         }}
       >
         מסמך זה הופק אוטומטית מתוך הרישומים במערכת. כל רישום נשמר עם חותמת זמן ועם
-        שם ההורה שביצע אותו. הודעות אינן ניתנות לעריכה או למחיקה לאחר שליחתן.
-        שאר הרישומים ניתנים למחיקה בידי מי שיצר אותם, ולכן ייתכן שרישומים שנמחקו
-        אינם מופיעים כאן.
+        שם ההורה שביצע אותו. הודעות ורישומי יומן הטיפול אינם ניתנים לעריכה או
+        למחיקה — תיקון נעשה בהוספת רישום חדש, ושני הרישומים מוצגים כאן זה לצד זה.
+        רכישות, הוצאות וימי משמורת כן ניתנים למחיקה בידי מי שיצר אותם, ולכן ייתכן
+        שרשומות שנמחקו בקטגוריות אלה אינן מופיעות במסמך.
       </footer>
     </div>
   );

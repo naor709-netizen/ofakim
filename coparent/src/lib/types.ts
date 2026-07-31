@@ -90,6 +90,10 @@ export interface CareEntry {
   kind: string;
   occurred_at: string;
   detail: string | null;
+  /** Set when this row supersedes an earlier one. The original is kept. */
+  corrects_id: string | null;
+  /** A correction that says the original never happened. */
+  is_retraction: boolean;
   created_at: string;
 }
 

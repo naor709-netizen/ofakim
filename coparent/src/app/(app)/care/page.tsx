@@ -5,7 +5,15 @@ import { supabase } from '@/lib/supabase-browser';
 import { useSession, parentColor, parentTint } from '@/lib/session';
 import { Chip, EmptyState, Field, Modal, PageHeader, ParentBadge } from '@/components/ui';
 import { CARE_DOMAINS, DOMAIN_BY_ID, careKindLabel, APPOINTMENT_TYPES, labelOf } from '@/lib/vocab';
-import { addDays, formatDateFull, formatTime, toDateKey, todayKey, formatDateTime } from '@/lib/dates';
+import {
+  addDays,
+  formatDateFull,
+  formatDateTime,
+  formatTime,
+  relativeTime,
+  toDateKey,
+  todayKey,
+} from '@/lib/dates';
 import type { Appointment, CareDomain, CareEntry } from '@/lib/types';
 
 type Tab = CareDomain | 'upcoming';
@@ -18,6 +26,10 @@ export default function CarePage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [logging, setLogging] = useState<{ domain: CareDomain; kind: string } | null>(null);
+  const [correcting, setCorrecting] = useState<{
+    entry: CareEntry;
+    mode: 'correct' | 'retract';
+  } | null>(null);
   const [apptOpen, setApptOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -81,7 +93,13 @@ export default function CarePage() {
     return map;
   }, [entries]);
 
-  async function logEntry(domain: CareDomain, kind: string, detail: string, time: string) {
+  async function logEntry(
+    domain: CareDomain,
+    kind: string,
+    detail: string,
+    time: string,
+    opts?: { correctsId?: string; isRetraction?: boolean }
+  ) {
     if (!profile?.family_id || !activeChild) return;
 
     const occurredAt = new Date(`${date}T${time || '12:00'}:00`).toISOString();
@@ -96,16 +114,13 @@ export default function CarePage() {
         kind,
         occurred_at: occurredAt,
         detail: detail.trim() || null,
+        corrects_id: opts?.correctsId ?? null,
+        is_retraction: opts?.isRetraction ?? false,
       })
       .select()
       .maybeSingle();
 
     if (data) setEntries((prev) => [data as CareEntry, ...prev]);
-  }
-
-  async function removeEntry(id: string) {
-    await supabase().from('care_entries').delete().eq('id', id);
-    setEntries((prev) => prev.filter((e) => e.id !== id));
   }
 
   if (!activeChild) return <EmptyState icon="✚" title="לא נבחרה ילדה" />;
@@ -206,7 +221,8 @@ export default function CarePage() {
             loading={loading}
             parents={parents}
             currentUserId={profile?.id}
-            onRemove={removeEntry}
+            onCorrect={(entry) => setCorrecting({ entry, mode: 'correct' })}
+            onRetract={(entry) => setCorrecting({ entry, mode: 'retract' })}
           />
         </>
       )}
@@ -217,6 +233,15 @@ export default function CarePage() {
           kind={logging.kind}
           date={date}
           onClose={() => setLogging(null)}
+          onSave={logEntry}
+        />
+      )}
+
+      {correcting && (
+        <CorrectionDialog
+          entry={correcting.entry}
+          mode={correcting.mode}
+          onClose={() => setCorrecting(null)}
           onSave={logEntry}
         />
       )}
@@ -267,19 +292,33 @@ function DayLog({
   loading,
   parents,
   currentUserId,
-  onRemove,
+  onCorrect,
+  onRetract,
 }: {
   entries: CareEntry[];
   loading: boolean;
   parents: { id: string; full_name: string; accent: 'a' | 'b' }[];
   currentUserId?: string;
-  onRemove: (id: string) => void;
+  onCorrect: (entry: CareEntry) => void;
+  onRetract: (entry: CareEntry) => void;
 }) {
+  // A correction renders underneath the entry it supersedes, not as a
+  // row of its own, so the log reads as "this, changed to that".
+  const correctionFor = useMemo(() => {
+    const map = new Map<string, CareEntry>();
+    entries.forEach((e) => {
+      if (e.corrects_id) map.set(e.corrects_id, e);
+    });
+    return map;
+  }, [entries]);
+
+  const topLevel = useMemo(() => entries.filter((e) => !e.corrects_id), [entries]);
+
   if (loading) {
     return <div className="card p-8 text-center" style={{ color: 'var(--ink4)' }}>טוען…</div>;
   }
 
-  if (entries.length === 0) {
+  if (topLevel.length === 0) {
     return (
       <EmptyState
         icon="○"
@@ -291,63 +330,160 @@ function DayLog({
 
   return (
     <div className="card divide-y" style={{ borderColor: 'var(--line2)' }}>
-      {entries.map((entry) => {
+      {topLevel.map((entry) => {
         const parent = parents.find((p) => p.id === entry.parent_id) ?? null;
         const spec = DOMAIN_BY_ID[entry.domain];
         const mine = entry.parent_id === currentUserId;
+        const correction = correctionFor.get(entry.id) ?? null;
+        const superseded = Boolean(correction);
 
         return (
-          <div key={entry.id} className="flex items-start gap-3 px-4 py-3">
-            <div
-              className="rounded-lg flex items-center justify-center shrink-0"
-              style={{
-                width: 42,
-                padding: '4px 0',
-                background: spec.tint,
-                color: spec.color,
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              {formatTime(entry.occurred_at)}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <div style={{ fontSize: 14, fontWeight: 600 }}>
-                {careKindLabel(entry.domain, entry.kind)}
-              </div>
-              {entry.detail && (
-                <div style={{ fontSize: 13, color: 'var(--ink2)', marginTop: 2 }}>
-                  {entry.detail}
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 mt-1.5">
-                <ParentBadge parent={parent as never} size={16} />
-                <span style={{ fontSize: 11.5, color: 'var(--ink3)' }}>
-                  {parent?.full_name ?? 'לא ידוע'}
-                </span>
-              </div>
-            </div>
-
-            {mine && (
-              <button
-                onClick={() => onRemove(entry.id)}
-                aria-label="מחיקה"
+          <div key={entry.id} className="px-4 py-3">
+            <div className="flex items-start gap-3">
+              <div
+                className="rounded-lg flex items-center justify-center shrink-0"
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--ink4)',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  padding: 2,
+                  width: 42,
+                  padding: '4px 0',
+                  background: superseded ? 'var(--paper2)' : spec.tint,
+                  color: superseded ? 'var(--ink4)' : spec.color,
+                  fontSize: 12,
+                  fontWeight: 700,
                 }}
               >
-                ×
-              </button>
+                {formatTime(entry.occurred_at)}
+              </div>
+
+              <div className="flex-1 min-w-0" style={{ opacity: superseded ? 0.55 : 1 }}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 600,
+                      textDecoration: superseded ? 'line-through' : 'none',
+                    }}
+                  >
+                    {careKindLabel(entry.domain, entry.kind)}
+                  </span>
+                  {correction?.is_retraction && (
+                    <Chip color="var(--alert)" tint="#FBEAE8">
+                      בוטל
+                    </Chip>
+                  )}
+                  {correction && !correction.is_retraction && (
+                    <Chip color="var(--warn)" tint="#F6EBD8">
+                      תוקן
+                    </Chip>
+                  )}
+                </div>
+
+                {entry.detail && (
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: 'var(--ink2)',
+                      marginTop: 2,
+                      textDecoration: superseded ? 'line-through' : 'none',
+                    }}
+                  >
+                    {entry.detail}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5 mt-1.5">
+                  <ParentBadge parent={parent as never} size={16} />
+                  <span style={{ fontSize: 11.5, color: 'var(--ink3)' }}>
+                    {parent?.full_name ?? 'לא ידוע'}
+                  </span>
+                </div>
+              </div>
+
+              {mine && !superseded && (
+                <div className="flex flex-col gap-1 shrink-0">
+                  <button
+                    onClick={() => onCorrect(entry)}
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: '3px 9px', fontSize: 12 }}
+                  >
+                    תיקון
+                  </button>
+                  <button
+                    onClick={() => onRetract(entry)}
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: '3px 9px', fontSize: 12, color: 'var(--alert)' }}
+                  >
+                    ביטול
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {correction && (
+              <CorrectionRow
+                correction={correction}
+                parents={parents}
+                domain={entry.domain}
+              />
             )}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function CorrectionRow({
+  correction,
+  parents,
+  domain,
+}: {
+  correction: CareEntry;
+  parents: { id: string; full_name: string; accent: 'a' | 'b' }[];
+  domain: CareDomain;
+}) {
+  const author = parents.find((p) => p.id === correction.parent_id) ?? null;
+  const spec = DOMAIN_BY_ID[domain];
+  const retracted = correction.is_retraction;
+
+  return (
+    <div
+      className="flex items-start gap-3 mt-2.5 pt-2.5"
+      style={{
+        borderTop: '1px dashed var(--line)',
+        marginInlineStart: 12,
+        paddingInlineStart: 12,
+      }}
+    >
+      <div
+        className="rounded-lg flex items-center justify-center shrink-0"
+        style={{
+          width: 42,
+          padding: '4px 0',
+          background: retracted ? '#FBEAE8' : spec.tint,
+          color: retracted ? 'var(--alert)' : spec.color,
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        {retracted ? '—' : formatTime(correction.occurred_at)}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div style={{ fontSize: 12, color: 'var(--ink3)', marginBottom: 1 }}>
+          {retracted ? 'בוטל על ידי' : 'תוקן על ידי'} {author?.full_name ?? '—'} ·{' '}
+          {relativeTime(correction.created_at)}
+        </div>
+        {!retracted && (
+          <div style={{ fontSize: 14, fontWeight: 600 }}>
+            {careKindLabel(correction.domain, correction.kind)}
+          </div>
+        )}
+        {correction.detail && (
+          <div style={{ fontSize: 13, color: 'var(--ink2)', marginTop: 1 }}>
+            {correction.detail}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -411,6 +547,119 @@ function LogDialog({
         style={{ background: spec.color, color: '#fff' }}
       >
         {busy ? 'שומר…' : 'רישום'}
+      </button>
+    </Modal>
+  );
+}
+
+/**
+ * Corrections and retractions are new rows, never edits. The original
+ * stays in the log, so both parents can see what changed.
+ */
+function CorrectionDialog({
+  entry,
+  mode,
+  onClose,
+  onSave,
+}: {
+  entry: CareEntry;
+  mode: 'correct' | 'retract';
+  onClose: () => void;
+  onSave: (
+    domain: CareDomain,
+    kind: string,
+    detail: string,
+    time: string,
+    opts?: { correctsId?: string; isRetraction?: boolean }
+  ) => Promise<void>;
+}) {
+  const spec = DOMAIN_BY_ID[entry.domain];
+  const [kind, setKind] = useState(entry.kind);
+  const [detail, setDetail] = useState(mode === 'correct' ? (entry.detail ?? '') : '');
+  const [time, setTime] = useState(formatTime(entry.occurred_at));
+  const [busy, setBusy] = useState(false);
+
+  const retract = mode === 'retract';
+
+  async function save() {
+    setBusy(true);
+    await onSave(
+      entry.domain,
+      retract ? entry.kind : kind,
+      detail,
+      retract ? formatTime(entry.occurred_at) : time,
+      { correctsId: entry.id, isRetraction: retract }
+    );
+    setBusy(false);
+    onClose();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={retract ? 'ביטול רישום' : 'תיקון רישום'}
+      width={440}
+    >
+      <div
+        className="mb-4 p-3 rounded-xl"
+        style={{ background: 'var(--paper2)', fontSize: 13 }}
+      >
+        <div style={{ color: 'var(--ink3)', fontSize: 11.5, marginBottom: 2 }}>הרישום המקורי</div>
+        <div style={{ fontWeight: 600 }}>
+          {careKindLabel(entry.domain, entry.kind)} · {formatTime(entry.occurred_at)}
+        </div>
+        {entry.detail && <div style={{ color: 'var(--ink2)' }}>{entry.detail}</div>}
+      </div>
+
+      <p style={{ fontSize: 12.5, color: 'var(--ink3)', margin: '0 0 16px', lineHeight: 1.7 }}>
+        {retract
+          ? 'הרישום המקורי יישאר ביומן ויסומן כמבוטל. כתבו למה — כך הצד השני יודע מה קרה.'
+          : 'הרישום המקורי יישאר ביומן, והתיקון יופיע מתחתיו. אי אפשר למחוק רישום.'}
+      </p>
+
+      {!retract && (
+        <>
+          <Field label="סוג">
+            <select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {spec.kinds.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="שעה">
+            <input
+              className="field"
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+            />
+          </Field>
+        </>
+      )}
+
+      <Field label={retract ? 'סיבת הביטול' : 'פירוט מתוקן'}>
+        <textarea
+          className="field"
+          rows={3}
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+          placeholder={retract ? 'למשל: נרשם בטעות על היום הלא נכון' : undefined}
+          autoFocus
+          style={{ resize: 'vertical' }}
+        />
+      </Field>
+
+      <button
+        className="btn w-full"
+        disabled={busy || (retract && detail.trim().length < 2)}
+        onClick={save}
+        style={{ background: retract ? 'var(--alert)' : spec.color, color: '#fff' }}
+      >
+        {busy ? 'שומר…' : retract ? 'ביטול הרישום' : 'שמירת התיקון'}
       </button>
     </Modal>
   );

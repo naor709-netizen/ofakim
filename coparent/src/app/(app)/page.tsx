@@ -87,10 +87,19 @@ export default function DashboardPage() {
     }, 0);
   }, [expenses, profile]);
 
-  const doneToday = useMemo(() => {
-    const set = new Set(entries.map((e) => `${e.domain}:${e.kind}`));
-    return set;
+  // A retracted entry no longer counts as logged, and a correction
+  // stands in for the entry it replaced.
+  const effectiveEntries = useMemo(() => {
+    const superseded = new Set(
+      entries.filter((e) => e.corrects_id).map((e) => e.corrects_id as string)
+    );
+    return entries.filter((e) => !superseded.has(e.id) && !e.is_retraction);
   }, [entries]);
+
+  const doneToday = useMemo(
+    () => new Set(effectiveEntries.map((e) => `${e.domain}:${e.kind}`)),
+    [effectiveEntries]
+  );
 
   if (!activeChild) return <EmptyState icon="◈" title="לא נבחרה ילדה" />;
 
@@ -128,7 +137,7 @@ export default function DashboardPage() {
 
             <div className="space-y-3">
               {CARE_DOMAINS.map((domain) => {
-                const domainEntries = entries.filter((e) => e.domain === domain.id);
+                const domainEntries = effectiveEntries.filter((e) => e.domain === domain.id);
                 return (
                   <div key={domain.id}>
                     <div className="flex items-center gap-2 mb-1.5">

@@ -68,20 +68,70 @@ create index if not exists custody_days_family_date_idx on custody_days(family_i
 -- -------------------------------------------------------------
 -- care_entries: the daily record — nutrition, hygiene, treatments
 -- -------------------------------------------------------------
+-- Append-only. corrects_id points at the entry this one supersedes;
+-- is_retraction marks "this did not happen, disregard it". The original
+-- row is never edited or removed, so the log shows both what was
+-- written and what it was changed to.
 create table if not exists care_entries (
-  id           uuid primary key default gen_random_uuid(),
-  family_id    uuid not null references families(id) on delete cascade,
-  child_id     uuid not null references children(id) on delete cascade,
-  parent_id    uuid not null references profiles(id) on delete cascade,
-  domain       text not null check (domain in ('nutrition', 'hygiene', 'treatment')),
-  kind         text not null,
-  occurred_at  timestamptz not null default now(),
-  detail       text,
-  created_at   timestamptz not null default now()
+  id             uuid primary key default gen_random_uuid(),
+  family_id      uuid not null references families(id) on delete cascade,
+  child_id       uuid not null references children(id) on delete cascade,
+  parent_id      uuid not null references profiles(id) on delete cascade,
+  domain         text not null check (domain in ('nutrition', 'hygiene', 'treatment')),
+  kind           text not null,
+  occurred_at    timestamptz not null default now(),
+  detail         text,
+  corrects_id    uuid references care_entries(id) on delete restrict,
+  is_retraction  boolean not null default false,
+  created_at     timestamptz not null default now(),
+  constraint retraction_needs_target
+    check (not is_retraction or corrects_id is not null)
 );
+
+alter table care_entries
+  add column if not exists corrects_id uuid references care_entries(id) on delete restrict;
+alter table care_entries
+  add column if not exists is_retraction boolean not null default false;
 
 create index if not exists care_entries_lookup_idx
   on care_entries(family_id, child_id, occurred_at desc);
+create index if not exists care_entries_corrects_idx
+  on care_entries(corrects_id) where corrects_id is not null;
+
+-- A correction must target an entry in the same family, and an entry
+-- may only be corrected once, so the chain stays linear and readable.
+create or replace function care_entry_correction_guard()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.corrects_id is null then
+    return new;
+  end if;
+
+  if new.corrects_id = new.id then
+    raise exception 'an entry cannot correct itself';
+  end if;
+
+  if not exists (
+    select 1 from care_entries
+    where id = new.corrects_id and family_id = new.family_id
+  ) then
+    raise exception 'correction target must belong to the same family';
+  end if;
+
+  if exists (select 1 from care_entries where corrects_id = new.corrects_id) then
+    raise exception 'this entry was already corrected';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists care_entry_correction_guard_trg on care_entries;
+create trigger care_entry_correction_guard_trg
+  before insert on care_entries
+  for each row execute function care_entry_correction_guard();
 
 -- -------------------------------------------------------------
 -- appointments: scheduled treatments / medical / therapy
@@ -239,7 +289,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'children', 'custody_days', 'care_entries',
+    'children', 'custody_days',
     'appointments', 'purchases', 'expenses'
   ]
   loop
@@ -261,6 +311,21 @@ begin
       'create policy %I_delete on %I for delete using (family_id = auth_family_id())', t, t);
   end loop;
 end $$;
+
+-- care_entries: append-only, like messages. A mistake is fixed by
+-- inserting a correction that points at the original via corrects_id,
+-- so the record shows what was written and what it was changed to.
+-- No UPDATE and no DELETE policy.
+drop policy if exists care_entries_select on care_entries;
+create policy care_entries_select on care_entries for select
+  using (family_id = auth_family_id());
+
+drop policy if exists care_entries_insert on care_entries;
+create policy care_entries_insert on care_entries for insert
+  with check (family_id = auth_family_id() and parent_id = auth.uid());
+
+drop policy if exists care_entries_update on care_entries;
+drop policy if exists care_entries_delete on care_entries;
 
 -- messages: read anything in your family, write only as yourself.
 -- Deliberately no UPDATE and no DELETE policy — the thread is a
