@@ -31,6 +31,10 @@ Hebrew/RTL annual Gantt + event portal for Ofakim municipality (עיריית א�
 | `/admin/infrastructures` | CRUD venues |
 | `POST /api/bot` | Claude-backed Q&A over events + infrastructures + campuses; regex fallback ([src/app/api/bot/route.ts](src/app/api/bot/route.ts)) |
 
+> The `coparent/` directory at the repo root is a **separate Next.js app**, not part of this
+> portal. It has its own package.json, Supabase project and deployment — see
+> [coparent/README.md](coparent/README.md). Nothing here imports from it, or it from here.
+
 ## Domain Model ([src/lib/](src/lib))
 
 - **Category** ([data.ts](src/lib/data.ts)) — 15 fixed categories. Education: `early`, `elementary`, `secondary`, `camps`, `haredi`, `edu-general`, `training`, `breaks`. Youth: `dream`, `social`, `meaningful`, `movements`, `prep`, `recreation`, `youth-general`. Each has color hex + display_order.

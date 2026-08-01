@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=Rubik:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* מותג */
+  --cp: #2F6F72; --cp-d: #1D4C4F; --cp-dd: #0E2E30;
+  --cp-l: #A8D3D2; --cp-ll: #E6F2F1;
+
+  /* ניטרליים */
+  --ink: #1A1A1A; --ink2: #3F3F44; --ink3: #74747c; --ink4: #a8a8b0;
+  --paper: #FAFAF7; --paper2: #F4F4F0;
+  --line: rgba(26,26,26,0.10);
+  --surface: #FFFFFF;
+
+  --danger: #C0392B;
+
+  /* רדיוסים */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px;
+
+  /* גופנים */
+  --font: 'Heebo', system-ui, sans-serif;
+  --font-display: 'Rubik', 'Heebo', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { direction: rtl; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.disp { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.025em; line-height: 1.0; }
+.eyebrow {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink3);
+}
+.num { font-family: var(--font-mono); font-feature-settings: 'tnum'; letter-spacing: -0.02em; }
+
+button { transition: background .15s, transform .1s, border-color .15s; font-family: inherit; }
+button:active { transform: scale(0.98); }
+
+/* תגיות */
+.tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 99px;
+  font-size: 11px; font-weight: 500;
+  background: var(--paper2); color: var(--ink2);
+  border: 0.5px solid var(--line);
+}
+.tag.danger { background: #FFEDEB; color: #B33020; border-color: #F7C2BB; }
+
+/* כפתורים */
+.btn-v3 {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 16px; border-radius: 10px;
+  font-family: var(--font); font-size: 13px; font-weight: 500;
+  border: 0.5px solid var(--line); background: var(--surface);
+  color: var(--ink); cursor: pointer;
+  transition: background .15s, transform .1s, border-color .15s;
+}
+.btn-v3:hover { background: var(--paper2); }
+.btn-v3.ghost { background: transparent; border-color: transparent; }
+.btn-v3.cp { background: var(--cp); color: #fff; border-color: var(--cp); }
+.btn-v3.cp:hover { background: var(--cp-d); }
+.btn-v3:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* שדות */
+.f-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.f-label { font-size: 11px; font-weight: 500; color: var(--ink3); }
+.f-input {
+  padding: 10px 12px; border-radius: 10px;
+  border: 0.5px solid var(--line); background: var(--surface);
+  font-family: var(--font); font-size: 13px; color: var(--ink); outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.f-input:focus { border-color: var(--cp); box-shadow: 0 0 0 3px rgba(47,111,114,0.12); }
+
+@media (max-width: 768px) {
+  body { font-size: 15px; }
+  .btn-v3 { padding: 11px 18px; font-size: 14px; }
+  /* 16px מונע זום אוטומטי בשדות ב-iOS */
+  .f-input { padding: 12px 14px; font-size: 16px; }
+  .tag { font-size: 12px; padding: 4px 10px; }
+}
