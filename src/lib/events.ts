@@ -1,4 +1,5 @@
-import { supabase } from "./supabase";
+import { supabase, isSupabaseConfigured } from "./supabase";
+import { shouldUseDemoData } from "./demo";
 
 export type CategoryDept = "education" | "youth" | "both";
 
@@ -46,6 +47,10 @@ export async function getCategories(): Promise<DbCategory[]> {
 }
 
 export async function loadCategories(): Promise<LoadResult<DbCategory[]>> {
+  if (shouldUseDemoData(isSupabaseConfigured)) {
+    const { demoCategories } = await import("./demo");
+    return { ok: true, data: demoCategories() };
+  }
   try {
     const { data, error } = await supabase
       .from("categories")
@@ -64,6 +69,10 @@ export async function getEvents(): Promise<DbEvent[]> {
 }
 
 export async function loadEvents(): Promise<LoadResult<DbEvent[]>> {
+  if (shouldUseDemoData(isSupabaseConfigured)) {
+    const { demoEvents } = await import("./demo");
+    return { ok: true, data: demoEvents() };
+  }
   try {
     const { data, error } = await supabase
       .from("events")

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { loadEvents, loadCategories, type DbEvent, type DbCategory } from "@/lib/events";
 import {
   toCalendarEvents, groupByDay, matchesAudience, weekStartOf, startOfDay,
   addDays, weekRangeLabel, fmtWeekday, fmtDayMonth, relativeDayLabel,
-  AUDIENCES, type AudienceId, type CalendarEvent,
+  hebrewDate, holidaysOn, greeting, occursOn, DAY_NAMES_SHORT, MONTHS,
+  AUDIENCES, type AudienceId,
 } from "@/lib/calendar";
 import { EventCard } from "@/components/EventCard";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -21,6 +22,10 @@ export default function HomePage() {
   const [audience, setAudience] = useState<AudienceId>("all");
   const [today] = useState(() => startOfDay(Date.now()));
   const [weekStart, setWeekStart] = useState(() => weekStartOf(Date.now()));
+  // Which way the week last moved, so the swap animates toward the change
+  // instead of blinking in place.
+  const [dir, setDir] = useState<"fwd" | "back">("fwd");
+  const daysRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,31 +51,36 @@ export default function HomePage() {
     return () => { cancelled = true; supabase.removeChannel(channel); };
   }, []);
 
-  const all = useMemo(
-    () => toCalendarEvents(events, categories),
-    [events, categories]
-  );
-
+  const all = useMemo(() => toCalendarEvents(events, categories), [events, categories]);
   const visible = useMemo(
     () => all.filter(e => matchesAudience(e.ageGroups, audience)),
     [all, audience]
   );
 
   const weekEnd = addDays(weekStart, 6);
-  const days = useMemo(
-    () => groupByDay(visible, weekStart, 7, today),
-    [visible, weekStart, today]
-  );
+  const days = useMemo(() => groupByDay(visible, weekStart, 7, today), [visible, weekStart, today]);
   const weekCount = days.reduce((n, d) => n + d.events.length, 0);
   const isThisWeek = weekStart === weekStartOf(today);
 
-  // Everything still ahead, after the week on screen. Keeps the page useful
-  // during a quiet week instead of showing an empty state and nothing else.
+  // One cell per day of the visible week: how busy it is, and whether it
+  // carries a holiday. This is the thing a parent actually scans for.
+  const cells = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const dayTs = addDays(weekStart, i);
+      const onDay = visible.filter(e => occursOn(e, dayTs));
+      return {
+        dayTs,
+        isToday: dayTs === today,
+        isPast: dayTs < today,
+        count: onDay.length,
+        colors: [...new Set(onDay.map(e => e.categoryColor))].slice(0, 3),
+        holiday: holidaysOn(dayTs)[0] ?? null,
+      };
+    });
+  }, [weekStart, visible, today]);
+
   const upcoming = useMemo(
-    () => visible
-      .filter(e => e.startTs > weekEnd)
-      .sort((a, b) => a.startTs - b.startTs)
-      .slice(0, 6),
+    () => visible.filter(e => e.startTs > weekEnd).sort((a, b) => a.startTs - b.startTs).slice(0, 5),
     [visible, weekEnd]
   );
 
@@ -79,159 +89,168 @@ export default function HomePage() {
     return future.length ? weekStartOf(Math.min(...future)) : null;
   }, [visible, weekEnd]);
 
+  function goWeek(delta: number) {
+    setDir(delta > 0 ? "fwd" : "back");
+    setWeekStart(w => addDays(w, delta * 7));
+  }
+
+  function jumpTo(ts: number) {
+    setDir(ts > weekStart ? "fwd" : "back");
+    setWeekStart(weekStartOf(ts));
+  }
+
+  /** Clicking a day in the strip scrolls to it rather than filtering — the
+   *  week stays whole, which is what the strip is for. */
+  function focusDay(dayTs: number) {
+    const el = daysRef.current?.querySelector<HTMLElement>(`[data-day="${dayTs}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (nextWeekWithEvents !== null && dayTs > weekEnd) jumpTo(nextWeekWithEvents);
+  }
+
+  const todayHolidays = holidaysOn(today);
+
   return (
     <div style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <SiteHeader action={{ href: "/luach", label: "לוח שנתי" }} />
 
-      <main id="main" style={{ maxWidth: 780, margin: "0 auto", padding: "var(--s5) var(--s4) var(--s7)" }}>
+      {/* ---------- Today ---------- */}
+      <section className="today-band" aria-labelledby="today-heading">
+        <div className="today-band-inner">
+          <div className="today-top">
+            <div className="today-head">
+              <p className="today-greet">{greeting()}</p>
+              <h1 id="today-heading" className="today-date">
+                {fmtWeekday(today)}, {fmtDayMonth(today)}
+              </h1>
+              <p className="today-hebrew">{hebrewDate(today)}</p>
 
-        {/* ---------- This week ---------- */}
-        <section aria-labelledby="week-heading">
-          <h1 id="week-heading" className="disp" style={{ fontSize: "var(--t-h1)" }}>
-            מה קורה השבוע באופקים
-          </h1>
-          <p style={{ color: "var(--ink2)", marginTop: 6, fontSize: "var(--t-sm)" }}>
-            לוח האירועים של מנהל החינוך ומחלקת הנוער. פתוח לכולם, בלי הרשמה.
-          </p>
-
-          {loadFailed && <LoadError />}
-
-          <div className="card" style={{ padding: "var(--s3)", marginTop: "var(--s4)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "var(--s2)" }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setWeekStart(w => addDays(w, -7))}
-                aria-label="השבוע הקודם"
-                style={{ minWidth: 44, padding: 0 }}
-              >
-                ›
-              </button>
-
-              <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-                <p style={{ fontSize: "var(--t-h3)", fontWeight: 700, margin: 0 }}>
-                  {isThisWeek ? "השבוע" : weekRangeLabel(weekStart, weekEnd)}
-                </p>
-                <p style={{ fontSize: "var(--t-xs)", color: "var(--ink2)", margin: "2px 0 0", fontWeight: 600 }}>
-                  {isThisWeek && `${weekRangeLabel(weekStart, weekEnd)} · `}
-                  {loading
-                    ? "טוען…"
-                    : weekCount === 0 ? "אין אירועים"
-                    : weekCount === 1 ? "אירוע אחד"
-                    : `${weekCount} אירועים`}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setWeekStart(w => addDays(w, 7))}
-                aria-label="השבוע הבא"
-                style={{ minWidth: 44, padding: 0 }}
-              >
-                ‹
-              </button>
+              {todayHolidays.length > 0 && (
+                <p className="today-holiday">{todayHolidays.join(" · ")}</p>
+              )}
             </div>
 
-            {!isThisWeek && (
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => setWeekStart(weekStartOf(today))}
-                style={{ width: "100%", marginTop: "var(--s2)" }}
-              >
-                חזרה לשבוע הנוכחי
+            <div className="wk-nav">
+            <button type="button" className="wk-nav-btn" onClick={() => goWeek(-1)} aria-label="השבוע הקודם">
+              <Arrow dir="back" />
+            </button>
+            <span className="wk-nav-label">
+              {isThisWeek ? "השבוע" : weekRangeLabel(weekStart, weekEnd)}
+              <span className="wk-nav-sub">
+                {loading
+                  ? "טוען…"
+                  : weekCount === 0 ? "אין אירועים"
+                  : weekCount === 1 ? "אירוע אחד"
+                  : `${weekCount} אירועים`}
+                {isThisWeek && !loading && ` · ${weekRangeLabel(weekStart, weekEnd)}`}
+              </span>
+            </span>
+              <button type="button" className="wk-nav-btn" onClick={() => goWeek(1)} aria-label="השבוע הבא">
+                <Arrow dir="fwd" />
               </button>
-            )}
-
-            <fieldset style={{ border: "none", padding: 0, margin: "var(--s3) 0 0", borderTop: "1px solid var(--line)", paddingTop: "var(--s3)" }}>
-              <legend className="sr-only">סינון לפי קהל יעד</legend>
-              <div className="scroll-x no-scrollbar" style={{ display: "flex", gap: 6, paddingBottom: 2 }}>
-                {AUDIENCES.map(a => {
-                  const active = audience === a.id;
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => setAudience(a.id)}
-                      aria-pressed={active}
-                      className="btn sm"
-                      style={{
-                        flexShrink: 0,
-                        borderRadius: "var(--r-full)",
-                        background: active ? "var(--parent)" : "var(--surface)",
-                        color: active ? "#fff" : "var(--ink2)",
-                        borderColor: active ? "var(--parent)" : "var(--line2)",
-                      }}
-                    >
-                      {a.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+            </div>
           </div>
 
-          {loading ? (
-            <div style={{ display: "grid", gap: "var(--s3)", marginTop: "var(--s4)" }}>
-              <span className="sr-only" role="status">טוען את אירועי השבוע</span>
-              {[0, 1, 2].map(i => (
-                <div key={i} className="skeleton" style={{ height: 108, borderRadius: "var(--r-lg)" }} />
-              ))}
-            </div>
-          ) : days.length > 0 ? (
-            <div style={{ marginTop: "var(--s5)", display: "grid", gap: "var(--s5)" }}>
-              {days.map(day => (
-                <section key={day.dayTs} aria-label={`${fmtWeekday(day.dayTs)} ${fmtDayMonth(day.dayTs)}`}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: "var(--s2)", marginBottom: "var(--s3)" }}>
-                    <h2 style={{ fontSize: "var(--t-h3)", fontWeight: 700 }}>{fmtWeekday(day.dayTs)}</h2>
-                    <span style={{ fontSize: "var(--t-sm)", color: "var(--ink2)", fontWeight: 600 }}>
-                      {fmtDayMonth(day.dayTs)}
-                    </span>
-                    {day.isToday && (
-                      <span
-                        style={{
-                          fontSize: "var(--t-xs)", fontWeight: 700, color: "var(--ink)",
-                          background: "var(--accent)", padding: "2px 9px",
-                          borderRadius: "var(--r-full)",
-                        }}
-                      >
-                        היום
-                      </span>
-                    )}
-                    <span aria-hidden="true" style={{ flex: 1, height: 1, background: "var(--line)" }} />
-                  </div>
-                  <div style={{ display: "grid", gap: "var(--s3)" }}>
-                    {day.events.map(e => <EventCard key={e.id} event={e} today={today} />)}
-                  </div>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <div className="card" style={{ marginTop: "var(--s4)", padding: "var(--s6) var(--s4)", textAlign: "center" }}>
-              <p style={{ fontSize: "var(--t-h3)", fontWeight: 700 }}>
-                {audience === "all" ? "אין אירועים בשבוע הזה" : "אין אירועים מתאימים בשבוע הזה"}
-              </p>
-              <p style={{ color: "var(--ink2)", fontSize: "var(--t-sm)", marginTop: 6 }}>
-                {audience === "all"
-                  ? "אפשר לדפדף לשבוע אחר, או לראות את כל השנה."
-                  : "אפשר להסיר את הסינון או לדפדף לשבוע אחר."}
-              </p>
-              <div style={{ display: "flex", gap: "var(--s2)", justifyContent: "center", flexWrap: "wrap", marginTop: "var(--s4)" }}>
-                {audience !== "all" && (
-                  <button type="button" className="btn" onClick={() => setAudience("all")}>
-                    הצגת כל הקהלים
-                  </button>
-                )}
-                {nextWeekWithEvents !== null && (
-                  <button type="button" className="btn parent" onClick={() => setWeekStart(nextWeekWithEvents)}>
-                    לשבוע הבא עם אירועים ←
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
+          <div className="wk week-swap" data-dir={dir} key={weekStart} role="group" aria-label="ימי השבוע">
+            {cells.map((c, i) => (
+              <button
+                key={c.dayTs}
+                type="button"
+                className="wk-cell"
+                style={{ "--i": i } as React.CSSProperties}
+                data-today={c.isToday}
+                data-empty={c.count === 0}
+                onClick={() => focusDay(c.dayTs)}
+                aria-label={`${fmtWeekday(c.dayTs)} ${fmtDayMonth(c.dayTs)}, ${
+                  c.count === 0 ? "אין אירועים" : c.count === 1 ? "אירוע אחד" : `${c.count} אירועים`
+                }${c.holiday ? `, ${c.holiday}` : ""}`}
+              >
+                <span className="wk-dow" aria-hidden="true">{DAY_NAMES_SHORT[new Date(c.dayTs).getDay()]}</span>
+                <span className="wk-num num" aria-hidden="true">{new Date(c.dayTs).getDate()}</span>
+                <span className="wk-dots" aria-hidden="true">
+                  {c.colors.map((color, j) => (
+                    <span key={color} className="wk-dot" style={{ color, "--i": i + j } as React.CSSProperties} />
+                  ))}
+                  {c.count > 3 && <span className="wk-more">+{c.count - 3}</span>}
+                </span>
+                {c.holiday && <span className="wk-holiday" aria-hidden="true">{c.holiday}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <main id="main" style={{ maxWidth: 780, margin: "0 auto", padding: "var(--s5) var(--s4) var(--s7)" }}>
+        {loadFailed && <LoadError />}
+
+        {/* ---------- Audience filter ---------- */}
+        <fieldset style={{ border: "none", padding: 0, margin: "0 0 var(--s5)" }}>
+          <legend className="sr-only">סינון לפי קהל יעד</legend>
+          <div className="scroll-x no-scrollbar scroll-fade" style={{ display: "flex", gap: 6, paddingBottom: 2 }}>
+            {AUDIENCES.map(a => {
+              const active = audience === a.id;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAudience(a.id)}
+                  aria-pressed={active}
+                  className="btn sm"
+                  style={{
+                    flexShrink: 0,
+                    borderRadius: "var(--r-full)",
+                    background: active ? "var(--parent)" : "var(--surface)",
+                    color: active ? "#fff" : "var(--ink2)",
+                    borderColor: active ? "var(--parent)" : "var(--line2)",
+                  }}
+                >
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {/* ---------- The week ---------- */}
+        {loading ? (
+          <div style={{ display: "grid", gap: "var(--s3)" }}>
+            <span className="sr-only" role="status">טוען את אירועי השבוע</span>
+            {[0, 1, 2].map(i => (
+              <div key={i} className="skeleton" style={{ height: 116, borderRadius: "var(--r-lg)" }} />
+            ))}
+          </div>
+        ) : days.length > 0 ? (
+          <div
+            ref={daysRef}
+            className="stagger week-swap"
+            data-dir={dir}
+            key={`${weekStart}-${audience}`}
+            style={{ display: "grid", gap: "var(--s5)" }}
+          >
+            {days.map((day, i) => (
+              <section
+                key={day.dayTs}
+                data-day={day.dayTs}
+                style={{ "--i": i } as React.CSSProperties}
+                aria-label={`${fmtWeekday(day.dayTs)} ${fmtDayMonth(day.dayTs)}`}
+              >
+                <DayHeading dayTs={day.dayTs} isToday={day.isToday} today={today} />
+                <div style={{ display: "grid", gap: "var(--s3)" }}>
+                  {day.events.map(e => <EventCard key={e.id} event={e} today={today} />)}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <QuietWeek
+            audience={audience}
+            onClearAudience={() => setAudience("all")}
+            nextWeek={nextWeekWithEvents}
+            onJump={jumpTo}
+          />
+        )}
 
         {/* ---------- What's coming ---------- */}
         {!loading && upcoming.length > 0 && (
@@ -242,29 +261,46 @@ export default function HomePage() {
                 כל השנה ←
               </Link>
             </div>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 1, background: "var(--line)", borderRadius: "var(--r-lg)", overflow: "hidden", border: "1px solid var(--line)" }}>
-              {upcoming.map(e => <UpcomingRow key={e.id} event={e} today={today} />)}
+            <ul className="upcoming">
+              {upcoming.map(e => (
+                <li key={e.id}>
+                  <button type="button" className="upcoming-row" onClick={() => jumpTo(e.startTs)}>
+                    <span className="upcoming-dot" style={{ background: e.categoryColor }} aria-hidden="true" />
+                    <span className="upcoming-main">
+                      <span className="upcoming-name">{e.name}</span>
+                      <span className="upcoming-sub">
+                        {e.categoryName}{e.location ? ` · ${e.location}` : ""}
+                      </span>
+                    </span>
+                    <span className="upcoming-when">
+                      <span className="upcoming-date">{fmtDayMonth(e.startTs)}</span>
+                      {relativeDayLabel(e.startTs, today) && (
+                        <span className="upcoming-rel">{relativeDayLabel(e.startTs, today)}</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </section>
         )}
 
-        {/* ---------- Resident wayfinding ---------- */}
+        {/* ---------- Onward ---------- */}
         <section aria-labelledby="more-heading" style={{ marginTop: "var(--s7)" }}>
-          <h2 id="more-heading" style={{ fontSize: "var(--t-h2)", fontWeight: 700, marginBottom: "var(--s3)" }}>
-            עוד בלוח
-          </h2>
-          <div style={{ display: "grid", gap: "var(--s3)", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
-            <NavCard
-              href="/luach"
-              title="הלוח השנתי המלא"
-              body="כל האירועים של השנה, לפי חודשים, עם חיפוש וייצוא ליומן."
-            />
-            <NavCard
-              href="/luach/onboarding"
-              title="התאמה אישית"
-              body="בוחרים את הגילאים של הילדים ומקבלים לוח מסונן. נשמר במכשיר, ללא הרשמה."
-            />
-          </div>
+          <h2 id="more-heading" className="sr-only">עוד בלוח</h2>
+
+          <Link href="/luach" className="wide-link">
+            <span className="wide-link-text">
+              <span className="wide-link-title">הלוח השנתי המלא</span>
+              <span className="wide-link-sub">כל האירועים של השנה לפי חודשים, עם חיפוש וייצוא ליומן</span>
+            </span>
+            <span className="wide-link-arrow" aria-hidden="true">←</span>
+          </Link>
+
+          <p className="quiet-offer">
+            רוצים לראות רק מה שמתאים לילדים שלכם?{" "}
+            <Link href="/luach/onboarding">בחרו גילאים ותחומי עניין</Link> — נשמר במכשיר, ללא הרשמה.
+          </p>
         </section>
       </main>
 
@@ -275,55 +311,90 @@ export default function HomePage() {
 
 // =====================================================================
 
-function UpcomingRow({ event, today }: { event: CalendarEvent; today: number }) {
-  const relative = relativeDayLabel(event.startTs, today);
+function DayHeading({ dayTs, isToday, today }: { dayTs: number; isToday: boolean; today: number }) {
+  const relative = relativeDayLabel(dayTs, today);
+  const holidays = holidaysOn(dayTs);
+
   return (
-    <li style={{ background: "var(--surface)" }}>
-      <Link
-        href="/luach"
-        style={{
-          display: "flex", alignItems: "center", gap: "var(--s3)",
-          padding: "var(--s3) var(--s4)", minHeight: 56,
-          textDecoration: "none", color: "inherit",
-        }}
-      >
-        <span
-          aria-hidden="true"
-          style={{ width: 8, height: 8, borderRadius: "50%", background: event.categoryColor, flexShrink: 0 }}
-        />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontWeight: 600, fontSize: "var(--t-sm)" }}>{event.name}</span>
-          <span style={{ display: "block", fontSize: "var(--t-xs)", color: "var(--ink3)" }}>
-            {event.categoryName}
-            {event.location ? ` · ${event.location}` : ""}
-          </span>
-        </span>
-        <span style={{ flexShrink: 0, textAlign: "end" }}>
-          <span style={{ display: "block", fontSize: "var(--t-sm)", fontWeight: 700 }}>
-            {fmtDayMonth(event.startTs)}
-          </span>
-          {relative && (
-            <span style={{ display: "block", fontSize: "var(--t-xs)", color: "var(--ink3)" }}>{relative}</span>
-          )}
-        </span>
-      </Link>
-    </li>
+    <div className="day-head">
+      <h2 className="day-head-name">{fmtWeekday(dayTs)}</h2>
+      <span className="day-head-date">{fmtDayMonth(dayTs)}</span>
+      {isToday ? (
+        <span className="day-head-today">היום</span>
+      ) : relative ? (
+        <span className="day-head-rel">{relative}</span>
+      ) : null}
+      {holidays.length > 0 && <span className="day-head-holiday">{holidays[0]}</span>}
+      <span aria-hidden="true" className="day-head-rule" />
+    </div>
   );
 }
 
-function NavCard({ href, title, body }: { href: string; title: string; body: string }) {
+/**
+ * The empty week. A quiet week is a real answer, not a failure — so it says
+ * when the next thing is and offers to take you there, instead of shrugging.
+ */
+function QuietWeek({
+  audience, onClearAudience, nextWeek, onJump,
+}: {
+  audience: AudienceId;
+  onClearAudience: () => void;
+  nextWeek: number | null;
+  onJump: (ts: number) => void;
+}) {
+  const filtered = audience !== "all";
   return (
-    <Link
-      href={href}
-      className="card card-link"
-      style={{ padding: "var(--s4)", textDecoration: "none", color: "inherit", display: "block" }}
-    >
-      <p style={{ fontWeight: 700, fontSize: "var(--t-h3)", margin: 0 }}>{title}</p>
-      <p style={{ color: "var(--ink2)", fontSize: "var(--t-sm)", margin: "6px 0 0" }}>{body}</p>
-      <p style={{ color: "var(--parent-d)", fontSize: "var(--t-sm)", fontWeight: 600, margin: "var(--s3) 0 0" }}>
-        מעבר ←
+    <div className="quiet-week">
+      <CalendarGlyph />
+      <p className="quiet-week-title">
+        {filtered ? "אין אירועים מתאימים השבוע" : "שבוע שקט"}
       </p>
-    </Link>
+      <p className="quiet-week-sub">
+        {filtered
+          ? "אפשר להסיר את הסינון, או לדפדף לשבוע אחר."
+          : nextWeek !== null
+            ? `האירוע הבא בשבוע של ${fmtDayMonth(nextWeek)}.`
+            : "עדיין לא פורסמו אירועים לתקופה הזו."}
+      </p>
+      <div className="quiet-week-actions">
+        {filtered && (
+          <button type="button" className="btn" onClick={onClearAudience}>
+            הצגת כל הקהלים
+          </button>
+        )}
+        {nextWeek !== null && (
+          <button type="button" className="btn parent" onClick={() => onJump(nextWeek)}>
+            קפיצה לשבוע הבא עם אירועים ←
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A month grid reduced to its bones — one marked day, quietly breathing. */
+function CalendarGlyph() {
+  return (
+    <svg className="quiet-glyph" viewBox="0 0 64 56" aria-hidden="true" focusable="false">
+      <rect x="1" y="7" width="62" height="48" rx="8" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.45" />
+      <path d="M1 19h62" stroke="currentColor" strokeWidth="1.5" opacity="0.45" />
+      <path d="M16 1v10M48 1v10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+      {[0, 1, 2, 3].map(row =>
+        [0, 1, 2, 3, 4].map(col => (
+          <circle key={`${row}-${col}`} cx={9 + col * 11.5} cy={28 + row * 7.5} r="1.6" fill="currentColor" opacity="0.22" />
+        ))
+      )}
+      <circle className="quiet-glyph-mark" cx="43" cy="35.5" r="4.5" fill="var(--accent)" />
+    </svg>
+  );
+}
+
+function Arrow({ dir }: { dir: "fwd" | "back" }) {
+  // "Forward" reads leftward in Hebrew.
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir === "fwd" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+    </svg>
   );
 }
 
@@ -342,30 +413,17 @@ function StaffEntry() {
           הכניסה עם חשבון Google של העירייה, ובאישור מנהל המערכת.
         </p>
 
-        <div
-          style={{
-            display: "flex", gap: "var(--s2)", flexWrap: "wrap",
-            marginTop: "var(--s4)", maxWidth: 460,
-          }}
-        >
-          <Link
-            href="/login"
-            className="btn lg"
-            style={{ flex: "1 1 200px", background: "#fff", color: "var(--ink)", borderColor: "#fff" }}
-          >
+        <div style={{ display: "flex", gap: "var(--s2)", flexWrap: "wrap", marginTop: "var(--s4)", maxWidth: 460 }}>
+          <Link href="/login" className="btn lg" style={{ flex: "1 1 200px", background: "#fff", color: "var(--ink)", borderColor: "#fff" }}>
             כניסה עם Google
           </Link>
-          <Link
-            href="/luach"
-            className="btn lg"
-            style={{ flex: "1 1 200px", background: "transparent", color: "#fff", borderColor: "rgba(255,255,255,0.35)" }}
-          >
+          <Link href="/luach" className="btn lg" style={{ flex: "1 1 200px", background: "transparent", color: "#fff", borderColor: "rgba(255,255,255,0.35)" }}>
             לצפייה בלוח בלבד
           </Link>
         </div>
 
         <p style={{ color: "#8E97A4", fontSize: "var(--t-xs)", marginTop: "var(--s6)" }}>
-          עיריית אופקים · מנהל החינוך ומחלקת הנוער
+          עיריית אופקים · מנהל החינוך ומחלקת הנוער · {MONTHS[new Date().getMonth()]} {new Date().getFullYear()}
         </p>
       </div>
     </footer>

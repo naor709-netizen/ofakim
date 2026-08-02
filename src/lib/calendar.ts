@@ -1,4 +1,4 @@
-import { HDate, gematriya } from "@hebcal/core";
+import { HDate, gematriya, getHolidaysOnDate, flags } from "@hebcal/core";
 import type { DbEvent, DbCategory } from "./events";
 
 // =====================================================================
@@ -122,6 +122,68 @@ export function relativeDayLabel(ts: number, today: number = startOfDay(Date.now
 
 export function hhmm(time: string | null): string | null {
   return time ? time.slice(0, 5) : null;
+}
+
+// =====================================================================
+// The Hebrew calendar
+//
+// A parent in Ofakim holds two dates at once — the school runs on the
+// Gregorian one, the year runs on the Hebrew one. Showing both is
+// information, not ornament, and it's what makes this a calendar for
+// this city rather than a generic date list.
+// =====================================================================
+
+/** "י״ט אב תשפ״ו" — nikkud suppressed, it reads cleaner at small sizes. */
+export function hebrewDate(ts: number, withYear = true): string {
+  return new HDate(new Date(ts)).renderGematriya(true, !withYear);
+}
+
+/** Day of the Hebrew month alone: "י״ט". Used in the compact week strip. */
+export function hebrewDayOfMonth(ts: number): string {
+  return gematriya(new HDate(new Date(ts)).getDate());
+}
+
+// Festivals, fasts and modern holidays. Deliberately excludes the liturgical
+// bookkeeping hebcal also returns — Rosh Chodesh, the omer count, the weekly
+// parsha — which is noise on a municipal events calendar.
+const HOLIDAY_MASK =
+  flags.CHAG |
+  flags.MODERN_HOLIDAY |
+  flags.MINOR_HOLIDAY |
+  flags.MAJOR_FAST |
+  flags.CHOL_HAMOED |
+  flags.CHANUKAH_CANDLES;
+
+/**
+ * Hebrew holiday names falling on a date, Israel scheme.
+ *
+ * Computed rather than read from a table: the old hardcoded list pinned
+ * each holiday to one Gregorian date, so it silently went wrong the
+ * following year.
+ */
+export function holidaysOn(ts: number): string[] {
+  try {
+    const events = getHolidaysOnDate(new HDate(new Date(ts)), true) ?? [];
+    const names = events
+      .filter(e => (e.getFlags() & HOLIDAY_MASK) !== 0)
+      .map(e => e.render("he"))
+      // Chanukah renders as "חנוכה: נר ג׳" — the day-count is detail we
+      // don't need in a one-line label.
+      .map(n => n.split(":")[0].trim());
+    return [...new Set(names)];
+  } catch {
+    return [];
+  }
+}
+
+/** Time-of-day greeting. Small, warm, and it changes through the day. */
+export function greeting(now: number = Date.now()): string {
+  const h = new Date(now).getHours();
+  if (h < 5)  return "לילה טוב";
+  if (h < 12) return "בוקר טוב";
+  if (h < 17) return "צהריים טובים";
+  if (h < 21) return "ערב טוב";
+  return "לילה טוב";
 }
 
 // =====================================================================

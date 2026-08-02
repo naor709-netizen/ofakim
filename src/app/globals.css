@@ -71,9 +71,13 @@
   /* ---- Depth ---- */
   --z-sticky: 100; --z-dropdown: 200; --z-backdrop: 300; --z-modal: 310; --z-toast: 400;
 
-  /* ---- Motion ---- */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dur-fast: 120ms; --dur: 180ms; --dur-slow: 260ms;
+  /* ---- Motion ----
+     Exponential ease-out curves only. No bounce, no elastic: they draw
+     attention to the animation instead of to the thing being animated. */
+  --ease-out:       cubic-bezier(0.25, 1, 0.5, 1);    /* quart — general */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);   /* snappier */
+  --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);    /* decisive, for reveals */
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms; --dur-reveal: 520ms;
 
   /* ---- Layout ---- */
   --w-content: 1160px;
@@ -135,7 +139,12 @@
 
 * { box-sizing: border-box; }
 
-html { direction: rtl; }
+html {
+  direction: rtl;
+  /* Lets `height: 0 → auto` animate, so disclosure panels don't need a
+     measured max-height. Inherited, so declaring it once covers the app. */
+  interpolate-size: allow-keywords;
+}
 
 body {
   margin: 0;
@@ -228,7 +237,12 @@ img { max-width: 100%; }
   border-color: var(--line); cursor: not-allowed; transform: none;
 }
 
-.btn.sm, .btn-v3.sm { min-height: 36px; padding: 6px var(--s3); font-size: var(--t-xs); }
+.btn.sm, .btn-v3.sm { min-height: 40px; padding: 8px var(--s3); font-size: var(--t-xs); }
+/* On touch these are primary controls — filter chips, card actions — and
+   the 44px floor applies to them the same as to anything else. */
+@media (pointer: coarse) {
+  .btn.sm, .btn-v3.sm { min-height: 44px; padding: 10px var(--s4); }
+}
 .btn.lg, .btn-v3.lg { min-height: 52px; padding: 14px var(--s5); font-size: var(--t-body); }
 
 .btn.primary, .btn-v3.primary { background: var(--ink);    color: #fff; border-color: var(--ink); }
@@ -366,6 +380,13 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   background: none; border: none; text-align: start; cursor: pointer;
   color: inherit; font: inherit;
 }
+.ev-main > .ev-toggle { align-self: center; }
+
+/* Title claims the room; the time holds the trailing edge and never wraps. */
+.ev-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s3); flex-wrap: wrap;
+}
 
 .ev-date {
   flex-shrink: 0; width: 52px;
@@ -377,25 +398,32 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 }
 .ev-date-num { font-size: 1.25rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
 .ev-date-mon { font-size: 0.6875rem; font-weight: 600; }
+/* The Hebrew day sits under the Gregorian one — the two calendars a
+   family actually runs on, in the same block. */
+.ev-date-heb { font-size: 0.625rem; font-weight: 600; opacity: 0.72; margin-top: 1px; }
 
 .ev-body { flex: 1; min-width: 0; }
 .ev-name {
   font-size: var(--t-h3); font-weight: 700; line-height: 1.3;
-  color: var(--ink); margin: 0;
+  color: var(--ink); margin: 0; flex: 1 1 auto; min-width: 0;
 }
 .ev-when {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-  margin: 5px 0 0; font-size: var(--t-sm); font-weight: 600; color: var(--ink2);
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0; flex-shrink: 0; white-space: nowrap;
+  font-size: var(--t-sm); font-weight: 700; color: var(--ink2);
 }
 .ev-dot {
   width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   background: var(--chip-c, var(--ink3));
 }
-.ev-live {
-  font-size: var(--t-xs); font-weight: 700;
+.ev-meta .chip.ev-live {
   color: var(--parent-d); background: var(--parent-ll);
-  border: 1px solid var(--parent-l);
-  padding: 1px 8px; border-radius: var(--r-full);
+  border-color: var(--parent-l);
+}
+.chip.ev-live::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--parent); flex-shrink: 0;
+  animation: pulse-dot 2s infinite;
 }
 .ev-desc {
   margin: 8px 0 0; font-size: var(--t-sm); font-weight: 400;
@@ -405,7 +433,7 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   display: flex; flex-wrap: wrap; gap: 6px;
   margin: 10px 0 0; padding: 0; list-style: none;
 }
-.ev-meta .chip:first-child {
+.ev-meta .chip.ev-cat {
   color: color-mix(in oklab, var(--chip-c) 72%, #000);
   background: color-mix(in oklab, var(--chip-c) 10%, #fff);
   border-color: color-mix(in oklab, var(--chip-c) 26%, #fff);
@@ -414,15 +442,29 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   flex-shrink: 0; width: 28px; height: 28px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 50%; background: var(--paper2); color: var(--ink2);
-  font-size: 1rem; font-weight: 600; line-height: 1;
+  transition: transform var(--dur-slow) var(--ease-out), background var(--dur-fast);
 }
+.ev-main:hover .ev-toggle { background: var(--line); }
+.ev[data-open="true"] .ev-toggle { transform: rotate(180deg); }
+.ev-toggle svg { display: block; }
 
+/* Expand to `height: auto` — enabled by `interpolate-size` on :root, so no
+   JS measurement and no hardcoded max-height that clips long descriptions.
+   Browsers without it simply snap open: content is never hidden, only the
+   animation is lost. */
 .ev-panel {
-  padding: 0 var(--s4) var(--s4);
-  border-top: 1px solid var(--line);
-  margin-top: 0; padding-top: var(--s3);
+  height: 0;
+  overflow: hidden;
+  transition: height var(--dur-slow) var(--ease-out);
 }
-.ev-panel[hidden] { display: none; }
+.ev[data-open="true"] .ev-panel { height: auto; }
+/* No fade on the panel contents: the height reveal carries it, and an
+   opacity that depends on a transition completing is one more way to
+   ship blank. */
+.ev-panel-body {
+  padding: var(--s3) var(--s4) var(--s4);
+  border-top: 1px solid var(--line);
+}
 .ev-poster {
   width: 100%; max-height: 320px; object-fit: cover;
   border-radius: var(--r-md); display: block; margin-bottom: var(--s3);
@@ -434,6 +476,268 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 @media (max-width: 480px) {
   .ev-main { padding: var(--s3); gap: var(--s3); }
   .ev-name { font-size: var(--t-body); }
+}
+
+/* =====================================================================
+   Today band — the page's anchor.
+   Deep green rather than another white card: the answer to "what's on"
+   should not look like the chrome around it.
+   ===================================================================== */
+.today-band {
+  background: var(--parent-dd);
+  color: #fff;
+}
+.today-band-inner {
+  max-width: 780px; margin: 0 auto;
+  padding: var(--s5) var(--s4) var(--s4);
+}
+.today-greet {
+  font-size: var(--t-sm); font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);   /* 5.2:1 on the band */
+  margin: 0;
+}
+.today-date {
+  font-size: 1.625rem; font-weight: 800; letter-spacing: -0.02em;
+  line-height: 1.2; margin: 2px 0 0;
+}
+.today-hebrew {
+  font-size: var(--t-sm); font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);   /* 7.8:1 */
+  margin: 4px 0 0;
+}
+.today-holiday {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: var(--s3);
+  padding: 4px 12px; border-radius: var(--r-full);
+  background: var(--accent); color: #3A2A00;
+  font-size: var(--t-xs); font-weight: 700;
+}
+
+/* ---- Week strip ---- */
+.wk {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 4px; margin-top: var(--s4);
+}
+/* Entrances use @starting-style, not keyframes with a 0-opacity `from`.
+   The resting state is fully visible, so if the transition never runs —
+   hidden tab, print, headless render, a browser that bails — the content
+   is simply there. Motion enhances; it never gates visibility.
+   `translate`/`scale` are used as independent properties so the entrance
+   and the press feedback don't fight over `transform`. */
+.wk-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 9px 2px 8px; min-height: 62px;
+  border: 1px solid transparent; border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff; cursor: pointer;
+  font: inherit;
+  translate: none;
+  transition:
+    translate var(--dur-reveal) var(--ease-out-expo) calc(var(--i, 0) * 40ms),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+@starting-style {
+  .wk-cell { translate: 0 8px; }
+}
+.wk-cell:hover { background: rgba(255, 255, 255, 0.16); }
+.wk-cell:active { scale: 0.96; }
+.wk-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wk-cell[data-empty="true"] { opacity: 0.55; }
+.wk-cell[data-today="true"] {
+  background: rgba(255, 210, 63, 0.18);
+  border-color: var(--accent);
+}
+.wk-dow {
+  font-size: 0.6875rem; font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+.wk-cell[data-today="true"] .wk-dow { color: var(--accent); }
+.wk-num { font-size: 1rem; font-weight: 700; line-height: 1; }
+.wk-dots { display: flex; gap: 3px; min-height: 6px; align-items: center; }
+.wk-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor;
+}
+.wk-more { font-size: 0.625rem; font-weight: 700; opacity: 0.85; }
+.wk-holiday {
+  width: 100%; text-align: center;
+  font-size: 0.625rem; font-weight: 700; color: var(--accent);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.today-top { display: flex; flex-direction: column; }
+
+.wk-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s2); margin-top: var(--s4);
+}
+
+/* Wide: the date anchors the start, the week control the end, so the band
+   isn't a wide field with everything crammed against one edge. */
+@media (min-width: 640px) {
+  .today-top {
+    flex-direction: row; align-items: flex-end;
+    justify-content: space-between; gap: var(--s5);
+  }
+  .today-head { min-width: 0; }
+  .wk-nav {
+    margin-top: 0; flex: 0 0 auto; width: 270px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: var(--r-md); padding: 4px;
+  }
+}
+.wk-nav-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent; color: #fff; cursor: pointer;
+  transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-out);
+}
+.wk-nav-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.wk-nav-btn:active { transform: scale(0.94); }
+.wk-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wk-nav-label {
+  flex: 1; text-align: center; min-width: 0;
+  font-size: var(--t-sm); font-weight: 700;
+}
+.wk-nav-sub {
+  display: block; font-size: var(--t-xs); font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ---- Directional swap when the week changes ----
+   Enters from the side you're travelling toward. Same visible-by-default
+   contract as the entrances above. */
+.week-swap {
+  translate: none;
+  transition: translate var(--dur-slow) var(--ease-out-expo);
+}
+@starting-style {
+  .week-swap[data-dir="fwd"]  { translate: -16px 0; }
+  .week-swap[data-dir="back"] { translate: 16px 0; }
+}
+
+/* =====================================================================
+   Day heading
+   ===================================================================== */
+.day-head {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: var(--s2); margin-bottom: var(--s3);
+}
+.day-head-name { font-size: var(--t-h3); font-weight: 700; margin: 0; }
+.day-head-date { font-size: var(--t-sm); font-weight: 600; color: var(--ink2); }
+.day-head-today {
+  font-size: var(--t-xs); font-weight: 700; color: var(--ink);
+  background: var(--accent); padding: 2px 10px; border-radius: var(--r-full);
+}
+.day-head-rel {
+  font-size: var(--t-xs); font-weight: 700; color: var(--ink2);
+  background: var(--paper2); padding: 2px 10px; border-radius: var(--r-full);
+}
+.day-head-holiday {
+  font-size: var(--t-xs); font-weight: 700; color: var(--parent-d);
+  background: var(--parent-ll); border: 1px solid var(--parent-l);
+  padding: 1px 10px; border-radius: var(--r-full);
+}
+.day-head-rule { flex: 1; min-width: 20px; height: 1px; background: var(--line); }
+
+/* =====================================================================
+   Upcoming list — rows, not cards. A list of dates is a list.
+   ===================================================================== */
+.upcoming {
+  list-style: none; margin: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  overflow: hidden; background: var(--surface);
+}
+.upcoming li + li { border-top: 1px solid var(--line); }
+.upcoming-row {
+  display: flex; align-items: center; gap: var(--s3);
+  width: 100%; min-height: 60px; padding: var(--s3) var(--s4);
+  background: none; border: none; cursor: pointer;
+  text-align: start; color: inherit; font: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.upcoming-row:hover { background: var(--paper2); }
+.upcoming-row:hover .upcoming-date { color: var(--parent-d); }
+.upcoming-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.upcoming-main { flex: 1; min-width: 0; }
+.upcoming-name { display: block; font-weight: 600; font-size: var(--t-sm); }
+.upcoming-sub {
+  display: block; font-size: var(--t-xs); color: var(--ink3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upcoming-when { flex-shrink: 0; text-align: end; }
+.upcoming-date {
+  display: block; font-size: var(--t-sm); font-weight: 700;
+  transition: color var(--dur-fast);
+}
+.upcoming-rel { display: block; font-size: var(--t-xs); color: var(--ink3); }
+
+/* =====================================================================
+   Wide link — one committed row instead of a grid of look-alike cards.
+   ===================================================================== */
+.wide-link {
+  display: flex; align-items: center; gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--parent-l); border-radius: var(--r-lg);
+  background: var(--parent-ll); color: var(--parent-dd);
+  text-decoration: none;
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+.wide-link:hover { background: #D3EFE4; border-color: var(--parent); }
+.wide-link-text { flex: 1; min-width: 0; }
+.wide-link-title { display: block; font-size: var(--t-h3); font-weight: 700; }
+.wide-link-sub { display: block; font-size: var(--t-sm); margin-top: 3px; opacity: 0.85; }
+.wide-link-arrow {
+  flex-shrink: 0; width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--parent); color: #fff;
+  font-size: 1.05rem;
+  transition: transform var(--dur-slow) var(--ease-out-expo);
+}
+.wide-link:hover .wide-link-arrow { transform: translateX(-4px); }
+
+.quiet-offer {
+  margin: var(--s4) 0 0;
+  font-size: var(--t-sm); color: var(--ink2);
+}
+.quiet-offer a { color: var(--parent-d); font-weight: 600; }
+
+/* =====================================================================
+   Quiet week — the designed empty state.
+   ===================================================================== */
+.quiet-week {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: var(--s7) var(--s4);
+  border: 1px dashed var(--line2); border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.quiet-glyph { width: 64px; height: 56px; color: var(--ink3); }
+.quiet-glyph-mark {
+  transform-origin: 43px 35.5px;
+  animation: mark-breathe 3.2s var(--ease-out) infinite;
+}
+@keyframes mark-breathe {
+  0%, 100% { transform: scale(1);    opacity: 0.9; }
+  50%      { transform: scale(1.22); opacity: 1; }
+}
+.quiet-week-title { font-size: var(--t-h3); font-weight: 700; margin: var(--s3) 0 0; }
+.quiet-week-sub { font-size: var(--t-sm); color: var(--ink2); margin: 6px 0 0; max-width: 42ch; }
+.quiet-week-actions {
+  display: flex; gap: var(--s2); flex-wrap: wrap;
+  justify-content: center; margin-top: var(--s4);
+}
+
+/* ---- List rhythm ---- */
+.stagger > * {
+  translate: none;
+  transition: translate var(--dur-reveal) var(--ease-out-expo) calc(var(--i, 0) * 45ms);
+}
+@starting-style {
+  .stagger > * { translate: 0 10px; }
 }
 
 /* =====================================================================
@@ -452,6 +756,13 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* A scroller whose last item is sliced off reads as a bug. Fading the
+   trailing edge says "there's more this way" instead. */
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
+}
 
 /* Horizontal scrollers must not push the page sideways.
    Grid and flex children default to min-width:auto, and `fieldset` refuses to
@@ -474,12 +785,6 @@ fieldset { min-width: 0; min-inline-size: 0; }
 /* =====================================================================
    Entrance — content is visible by default; this only enhances.
    ===================================================================== */
-@keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: none; }
-}
-.rise { animation: rise var(--dur-slow) var(--ease-out) both; }
-
 /* =====================================================================
    Responsive — structural, not fluid type.
    ===================================================================== */
@@ -497,8 +802,14 @@ fieldset { min-width: 0; min-inline-size: 0; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    /* Zeroing the delay matters as much as the duration: the staggered
+       entrances start at opacity 0, so a surviving delay would leave
+       content invisible for a beat and then snap it in. */
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
   .skeleton { animation: none; background: var(--paper2); }
+  .quiet-glyph-mark { animation: none; }
 }
