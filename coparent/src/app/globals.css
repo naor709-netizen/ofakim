@@ -1,0 +1,200 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* Neutrals — calm, low-contrast paper */
+  --ink: #16181D;
+  --ink2: #414651;
+  --ink3: #767C89;
+  --ink4: #A5AAB5;
+  --paper: #F7F8FA;
+  --paper2: #EFF1F5;
+  --surface: #FFFFFF;
+  --line: rgba(22, 24, 29, 0.10);
+  --line2: rgba(22, 24, 29, 0.06);
+
+  /* The two parents. Kept deliberately equal in weight. */
+  --pa: #2F6F8F;
+  --pa-l: #D9E8EF;
+  --pb: #8A6A3C;
+  --pb-l: #F0E6D6;
+
+  /* The four care domains */
+  --nutrition: #3F7D58;
+  --nutrition-l: #DFEFE5;
+  --hygiene: #3D6FA8;
+  --hygiene-l: #DEE9F6;
+  --treatment: #9B5566;
+  --treatment-l: #F5E1E6;
+  --purchases: #7A6296;
+  --purchases-l: #EAE3F3;
+
+  --ok: #3F7D58;
+  --warn: #B47A2B;
+  --alert: #B2564C;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+
+  --shadow-sm: 0 1px 2px rgba(22, 24, 29, 0.05);
+  --shadow-md: 0 2px 12px rgba(22, 24, 29, 0.07);
+  --shadow-lg: 0 8px 32px rgba(22, 24, 29, 0.10);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-ink4: var(--ink4);
+  --color-paper: var(--paper);
+  --color-paper2: var(--paper2);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-pa: var(--pa);
+  --color-pb: var(--pb);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-alert: var(--alert);
+  --font-sans: 'Heebo', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* --- Shared primitives --------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.field {
+  width: 100%;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field:focus {
+  border-color: var(--pa);
+  box-shadow: 0 0 0 3px var(--pa-l);
+}
+
+.field::placeholder {
+  color: var(--ink4);
+}
+
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+  margin-bottom: 6px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s, background 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.35);
+}
+
+.btn-ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink2);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--paper2);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* Scrollbars stay unobtrusive */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
