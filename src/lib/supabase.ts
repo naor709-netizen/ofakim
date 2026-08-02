@@ -1,13 +1,17 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl  = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey  = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-// Lazy proxy: avoid throwing at module load when env vars are missing
-// (e.g. during `next build` page-data collection). The real client is
-// created on first property access, by which time env vars should exist
-// at runtime or the caller will get an explicit error.
+// The session lives in cookies, not localStorage, so the server (proxy.ts and
+// server components) can read it too. Without that, every access check would
+// have to happen in React — which is not a check.
 let _client: SupabaseClient | null = null;
+
+/** False when the deployment is missing its Supabase credentials. */
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+
 function getClient(): SupabaseClient {
   if (!_client) {
     if (!supabaseUrl || !supabaseKey) {
@@ -15,11 +19,12 @@ function getClient(): SupabaseClient {
         "Supabase env vars missing: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY"
       );
     }
-    _client = createClient(supabaseUrl, supabaseKey);
+    _client = createBrowserClient(supabaseUrl, supabaseKey);
   }
   return _client;
 }
 
+// Lazy proxy so a missing env var doesn't throw at module load during build.
 export const supabase = new Proxy({} as SupabaseClient, {
   get(_target, prop, receiver) {
     return Reflect.get(getClient(), prop, receiver);

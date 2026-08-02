@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getAllUsers, createUser, updateUser, deleteUser, loadSession, type AppUser } from "@/lib/auth";
+import { getAllUsers, createUser, updateUser, deleteUser, getAppUser, type AppUser } from "@/lib/auth";
 import { TopBar } from "@/components/v3/TopBar";
 
 export default function UsersAdminPage() {
@@ -16,13 +16,17 @@ export default function UsersAdminPage() {
   const [tab, setTab] = useState<"pending" | "all">("pending");
 
   useEffect(() => {
-    const session = loadSession();
-    if (!session || session.role !== "admin") {
-      router.push("/login");
-      return;
-    }
-    setMe(session);
-    refresh();
+    let cancelled = false;
+    getAppUser().then(session => {
+      if (cancelled) return;
+      if (!session || !session.active || session.role !== "admin") {
+        router.replace("/login?next=%2Fadmin%2Fusers");
+        return;
+      }
+      setMe(session);
+      refresh();
+    });
+    return () => { cancelled = true; };
   }, [router]);
 
   async function refresh() {

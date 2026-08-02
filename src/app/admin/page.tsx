@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { DEMO_EVENTS, CATEGORIES, MONTHS_HE, SCHOOL_YEAR_MONTHS } from "@/lib/data";
 import { getEvents, type DbEvent } from "@/lib/events";
 import { getAuditLog, type AuditEntry } from "@/lib/infrastructure";
-import { loadSession, clearSession, type AppUser } from "@/lib/auth";
+import { getAppUser, type AppUser } from "@/lib/auth";
 import { useToast } from "@/components/Toast";
 import { TopBar } from "@/components/v3/TopBar";
 import { NotificationBell } from "@/components/v3/NotificationBell";
@@ -102,14 +102,18 @@ export default function AdminDashboard() {
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
   useEffect(() => {
-    const session = loadSession();
-    if (!session || session.role !== "admin") {
-      router.push("/login");
-      return;
-    }
-    setUser(session);
-    getEvents().then(setDbEvents);
-    getAuditLog(50).then(setAuditLog);
+    let cancelled = false;
+    getAppUser().then(session => {
+      if (cancelled) return;
+      if (!session || !session.active || session.role !== "admin") {
+        router.replace("/login?next=%2Fadmin");
+        return;
+      }
+      setUser(session);
+      getEvents().then(setDbEvents);
+      getAuditLog(50).then(setAuditLog);
+    });
+    return () => { cancelled = true; };
   }, [router]);
 
   // משלב את אירועי ה-DB עם ה-DEMO לסטטיסטיקות

@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { GRADES, INTEREST_AREAS, upsertProfile, getCurrentUser, type Child } from "@/lib/parent";
+import { GRADES, INTEREST_AREAS, saveProfile, type Child } from "@/lib/parent";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [authChecking, setAuthChecking] = useState(true);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(1);
@@ -17,13 +16,6 @@ export default function OnboardingPage() {
   const [interests, setInterests]       = useState<string[]>([]);
   const [notif, setNotif] = useState({ whatsapp: true, emailWeekly: true, reminders: false });
   const [phone, setPhone] = useState("");
-
-  useEffect(() => {
-    getCurrentUser().then(user => {
-      if (!user) { router.replace("/luach/login"); return; }
-      setAuthChecking(false);
-    });
-  }, [router]);
 
   const totalSteps = 4;
 
@@ -40,15 +32,17 @@ export default function OnboardingPage() {
     setInterests(i => i.includes(id) ? i.filter(x => x !== id) : [...i, id]);
   }
 
-  async function finish() {
+  function finish() {
     setSaveError("");
     setSaving(true);
-    const res = await upsertProfile({
-      familyName, neighborhood, children, interests,
-      notifications: notif, phone,
-    });
-    setSaving(false);
-    if (!res.ok) { setSaveError("שמירה נכשלה: " + (res.error || "שגיאה לא ידועה")); return; }
+    try {
+      saveProfile({ familyName, neighborhood, children, interests, notifications: notif, phone });
+    } catch {
+      // Private browsing can refuse localStorage entirely.
+      setSaving(false);
+      setSaveError("לא הצלחנו לשמור את ההעדפות בדפדפן. ייתכן שגלישה פרטית או חסימת אחסון מונעות זאת.");
+      return;
+    }
     router.push("/luach/my");
   }
 
@@ -58,16 +52,8 @@ export default function OnboardingPage() {
     (step === 3 && interests.length > 0) ||
     step === 4;
 
-  if (authChecking) {
-    return (
-      <div style={{ minHeight: "100vh", background: "#fafaf7", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>🔐 בודק...</div>
-      </div>
-    );
-  }
-
   return (
-    <div style={{ minHeight: "100vh", background: "#fafaf7", padding: "24px 16px" }}>
+    <div style={{ minHeight: "100vh", background: "var(--paper)", padding: "24px 16px" }}>
       <div style={{ maxWidth: 520, margin: "0 auto" }}>
 
         {/* Header */}
@@ -75,7 +61,7 @@ export default function OnboardingPage() {
           <Link href="/luach" style={{ fontSize: 12, color: "var(--text-tertiary)", textDecoration: "none" }}>
             → חזרה ללוח
           </Link>
-          <h1 style={{ fontSize: 22, fontWeight: 500, margin: "8px 0 4px", color: "#04342C" }}>
+          <h1 style={{ fontSize: 22, fontWeight: 500, margin: "8px 0 4px", color: "var(--parent-dd)" }}>
             ברוכים הבאים ללוח אופקים 🌟
           </h1>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>

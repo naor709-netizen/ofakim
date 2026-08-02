@@ -1,5 +1,4 @@
 import { supabase } from "./supabase";
-import type { Event as DemoEvent, CategoryId } from "./data";
 
 export type CategoryDept = "education" | "youth" | "both";
 
@@ -35,24 +34,47 @@ export type DbEvent = {
   categories?: DbCategory;
 };
 
+/**
+ * Read helpers never throw. A calendar that shows a stack trace to a parent
+ * is worse than one that says it couldn't load — callers get `ok: false` and
+ * render an honest message instead of an endless skeleton.
+ */
+export type LoadResult<T> = { ok: true; data: T } | { ok: false; data: T; error: string };
+
 export async function getCategories(): Promise<DbCategory[]> {
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .order("department")
-    .order("display_order");
-  if (error) { console.error(error); return []; }
-  return data || [];
+  return (await loadCategories()).data;
+}
+
+export async function loadCategories(): Promise<LoadResult<DbCategory[]>> {
+  try {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .order("department")
+      .order("display_order");
+    if (error) return { ok: false, data: [], error: error.message };
+    return { ok: true, data: data || [] };
+  } catch (e) {
+    return { ok: false, data: [], error: e instanceof Error ? e.message : "unknown" };
+  }
 }
 
 export async function getEvents(): Promise<DbEvent[]> {
-  const { data, error } = await supabase
-    .from("events")
-    .select("*, categories(*)")
-    .eq("status", "published")
-    .order("start_month");
-  if (error) { console.error(error); return []; }
-  return (data as DbEvent[]) || [];
+  return (await loadEvents()).data;
+}
+
+export async function loadEvents(): Promise<LoadResult<DbEvent[]>> {
+  try {
+    const { data, error } = await supabase
+      .from("events")
+      .select("*, categories(*)")
+      .eq("status", "published")
+      .order("start_month");
+    if (error) return { ok: false, data: [], error: error.message };
+    return { ok: true, data: (data as DbEvent[]) || [] };
+  } catch (e) {
+    return { ok: false, data: [], error: e instanceof Error ? e.message : "unknown" };
+  }
 }
 
 export async function createEvent(payload: {

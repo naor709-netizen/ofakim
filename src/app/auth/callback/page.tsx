@@ -1,171 +1,169 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { getUserByEmail, saveSession, createUser, type AppUser } from "@/lib/auth";
-import { fetchProfile } from "@/lib/parent";
+import { staffLogin, signOut, homeRouteFor, type Department } from "@/lib/auth";
 
-function AuthCallbackContent() {
+type Phase =
+  | { kind: "working"; label: string }
+  | { kind: "pending"; email: string }
+  | { kind: "error"; message: string };
+
+function CallbackContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const intendedDept = searchParams.get("dept");
-  // `next` is set by /luach/login to route residents back into the parent flow.
-  const nextUrl = searchParams.get("next");
-  const [error, setError] = useState<string | null>(null);
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const [status, setStatus] = useState("מתחבר...");
+  const params = useSearchParams();
+  const [phase, setPhase] = useState<Phase>({ kind: "working", label: "מתחבר…" });
 
   useEffect(() => {
     let cancelled = false;
 
-    async function routeResident() {
-      const profile = await fetchProfile();
-      if (cancelled) return;
-      if (profile) router.replace("/luach/my");
-      else         router.replace("/luach/onboarding");
-    }
-
-    async function processSession(email: string, fullName: string) {
-      // If the login originated from /luach/login, treat as resident regardless of staff table.
-      if (nextUrl && nextUrl.startsWith("/luach")) {
-        setStatus("טוען את הפרופיל שלך...");
-        await routeResident();
-        return;
-      }
-
-
-      setStatus("בודק הרשאות...");
-      let appUser: AppUser | null = await getUserByEmail(email);
-      if (cancelled) return;
-
-      if (!appUser) {
-        setStatus("רושם בקשה...");
-        const dept: "education" | "youth" = intendedDept === "youth" ? "youth" : "education";
-        const { data, error: insertError } = await createUser({
-          email, full_name: fullName, role: "staff", department: dept, active: false,
-        });
-        if (insertError || !data) {
-          await supabase.auth.signOut();
-          setError("שגיאה ביצירת בקשה: " + (insertError?.message || "לא ידוע"));
-          return;
-        }
-        appUser = data as AppUser;
-      }
-
-      if (!appUser.active) {
-        await supabase.auth.signOut();
-        setPendingEmail(email);
-        return;
-      }
-
-      saveSession(appUser);
-      if (appUser.role === "admin")                router.replace("/admin");
-      else if (appUser.department === "education") router.replace("/education");
-      else if (appUser.department === "youth")     router.replace("/youth");
-      else                                          router.replace("/");
-    }
-
-    (async () => {
-      const url = new URL(window.location.href);
-
-      // Supabase returns errors via the URL hash (e.g. expired magic link).
-      const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
-      const hashParams = new URLSearchParams(hash);
-      const hashError = hashParams.get("error");
-      const hashErrorCode = hashParams.get("error_code");
+    async function run() {
+      // Supabase reports failures (expired link, denied consent) in the hash.
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const hashError = hash.get("error");
       if (hashError) {
-        if (hashErrorCode === "otp_expired") {
-          setError("הקישור פג תוקף או שכבר השתמשת בו.\nחזור לדף ההתחברות ובקש קישור חדש.");
-        } else {
-          setError("ההתחברות נכשלה: " + (hashParams.get("error_description") || hashError));
-        }
+        setPhase({
+          kind: "error",
+          message:
+            hash.get("error_code") === "otp_expired"
+              ? "הקישור פג תוקף. נסו להתחבר שוב."
+              : hash.get("error_description") || "ההתחברות בוטלה.",
+        });
         return;
       }
 
-      const code = url.searchParams.get("code");
+      const code = params.get("code");
       if (code) {
-        setStatus("מאמת...");
+        setPhase({ kind: "working", label: "מאמת…" });
         const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (cancelled) return;
         if (error) {
-          setError("שגיאה באימות: " + error.message);
+          setPhase({ kind: "error", message: "האימות מול Google נכשל. נסו שוב." });
           return;
         }
       }
 
-      function nameFromSession(s: { user: { email?: string; user_metadata?: { full_name?: string; name?: string } } }) {
-        return s.user.user_metadata?.full_name || s.user.user_metadata?.name || s.user.email?.split("@")[0] || "משתמש חדש";
-      }
-
-
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.email) {
-        processSession(session.user.email, nameFromSession(session));
+      const { data: { user } } = await supabase.auth.getUser();
+      if (cancelled) return;
+      if (!user) {
+        setPhase({ kind: "error", message: "ההתחברות לא הושלמה. נסו שוב." });
         return;
       }
 
-      const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.user?.email) processSession(session.user.email, nameFromSession(session));
-      });
+      setPhase({ kind: "working", label: "בודק הרשאות…" });
+      const deptParam = params.get("dept");
+      const department: Department | undefined =
+        deptParam === "education" || deptParam === "youth" ? deptParam : undefined;
 
-      setTimeout(() => {
-        if (cancelled) return;
-        subscription.subscription.unsubscribe();
-        if (!error) {
-          setError("ההתחברות לא הושלמה. נסה שוב.\nוודא שה-Site URL וה-Redirect URLs מוגדרים נכון ב-Supabase.");
-        }
-      }, 5000);
-    })();
+      const result = await staffLogin(department);
+      if (cancelled) return;
+
+      if (result.user === null) {
+        setPhase({
+          kind: "error",
+          message:
+            "לא הצלחנו לאמת את ההרשאות שלך. ייתכן שמיגרציית ההרשאות (schema-v2-auth-rls.sql) עדיין לא הורצה במסד הנתונים.",
+        });
+        return;
+      }
+
+      const appUser = result.user;
+      if (!appUser.active) {
+        setPhase({ kind: "pending", email: appUser.email });
+        return;
+      }
+
+      const next = params.get("next");
+      router.replace(next?.startsWith("/") ? next : homeRouteFor(appUser));
+    }
+
+    run().catch(() => {
+      if (!cancelled) setPhase({ kind: "error", message: "אירעה שגיאה בלתי צפויה בהתחברות." });
+    });
 
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
+  }, [router, params]);
 
   return (
-    <div style={{
-      minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-      background: "#fafaf7", padding: 20,
-    }}>
-      <div style={{ textAlign: "center", maxWidth: 460 }}>
-        {pendingEmail ? (
+    <main
+      id="main"
+      style={{
+        minHeight: "100dvh", background: "var(--paper)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        padding: "var(--s5) var(--s4)",
+      }}
+    >
+      <div className="card" style={{ width: "100%", maxWidth: 420, padding: "32px 28px", textAlign: "center" }}>
+        {phase.kind === "working" && (
           <>
-            <div style={{ fontSize: 50, marginBottom: 16 }}>⏳</div>
-            <h2 style={{ fontSize: 20, fontWeight: 500, margin: "0 0 12px", color: "var(--text-primary)" }}>
-              הבקשה שלך התקבלה!
-            </h2>
-            <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 8 }}>
-              הבקשה שלך נשלחה למנהל-העל לאישור.<br/>
-              ברגע שתאושר תוכל להיכנס למערכת.
+            <div
+              aria-hidden="true"
+              style={{
+                width: 32, height: 32, margin: "0 auto 16px",
+                border: "3px solid var(--line2)", borderTopColor: "var(--edu)",
+                borderRadius: "50%", animation: "spin 0.8s linear infinite",
+              }}
+            />
+            <p role="status" style={{ color: "var(--ink2)", fontSize: "var(--t-sm)", fontWeight: 600 }}>
+              {phase.label}
             </p>
-            <p style={{ fontSize: 13, color: "var(--text-tertiary)", marginBottom: 20 }}>📧 {pendingEmail}</p>
-            <button onClick={() => router.push("/")} style={{
-              padding: "10px 22px", fontSize: 13, fontWeight: 500,
-              background: "#1A1A1A", color: "#fff", border: "none",
-              borderRadius: "var(--radius-md)", cursor: "pointer",
-            }}>חזרה לדף הבית</button>
           </>
-        ) : error ? (
+        )}
+
+        {phase.kind === "pending" && (
           <>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>🚫</div>
-            <h2 style={{ fontSize: 18, color: "var(--danger)", margin: "0 0 12px" }}>שגיאה בהתחברות</h2>
-            <p style={{ fontSize: 13, color: "var(--text-secondary)", whiteSpace: "pre-line", marginBottom: 20, lineHeight: 1.6 }}>{error}</p>
-            <button onClick={() => router.push("/luach/login")} style={{
-              padding: "10px 22px", fontSize: 13, fontWeight: 500,
-              background: "#1A1A1A", color: "#fff", border: "none",
-              borderRadius: "var(--radius-md)", cursor: "pointer",
-            }}>בקש קישור חדש</button>
+            <h1 style={{ fontSize: "var(--t-h2)", fontWeight: 700 }}>נרשמת — נשאר רק אישור</h1>
+            <p style={{ color: "var(--ink2)", marginTop: 12, fontSize: "var(--t-sm)" }}>
+              הבקשה שלך נשלחה למנהל המערכת. ברגע שהיא תאושר תוכל להיכנס ולערוך את הלוח.
+            </p>
+            <p
+              dir="ltr"
+              style={{
+                marginTop: 16, padding: "10px 14px", background: "var(--paper2)",
+                borderRadius: "var(--r-md)", fontSize: "var(--t-sm)",
+                color: "var(--ink2)", fontWeight: 600,
+              }}
+            >
+              {phase.email}
+            </p>
+            <div style={{ display: "flex", gap: 8, marginTop: 20, justifyContent: "center", flexWrap: "wrap" }}>
+              <Link href="/" className="btn primary">← ללוח האירועים</Link>
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => { await signOut(); router.replace("/login"); }}
+              >
+                חשבון אחר
+              </button>
+            </div>
           </>
-        ) : (
+        )}
+
+        {phase.kind === "error" && (
           <>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>🔐</div>
-            <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>{status}</p>
+            <h1 style={{ fontSize: "var(--t-h2)", fontWeight: 700, color: "var(--danger)" }}>
+              ההתחברות נכשלה
+            </h1>
+            <p role="alert" style={{ color: "var(--ink2)", marginTop: 12, fontSize: "var(--t-sm)" }}>
+              {phase.message}
+            </p>
+            <div style={{ display: "flex", gap: 8, marginTop: 20, justifyContent: "center", flexWrap: "wrap" }}>
+              <Link href="/login" className="btn primary">נסו שוב</Link>
+              <Link href="/" className="btn">← ללוח האירועים</Link>
+            </div>
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function AuthCallbackPage() {
-  return <Suspense fallback={null}><AuthCallbackContent /></Suspense>;
+  return (
+    <Suspense fallback={null}>
+      <CallbackContent />
+    </Suspense>
+  );
 }

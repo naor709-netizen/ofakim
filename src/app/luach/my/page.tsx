@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fetchProfile, readLocalDraft, getCurrentUser, signOutResident, INTEREST_AREAS, type ParentProfile } from "@/lib/parent";
+import { loadProfile, clearProfile, INTEREST_AREAS, type ParentProfile } from "@/lib/parent";
 import { CATEGORIES, DEMO_EVENTS, MONTHS_HE, SCHOOL_YEAR_MONTHS, HOLIDAYS } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { getEvents, type DbEvent } from "@/lib/events";
@@ -39,27 +39,16 @@ export default function MyCalendarPage() {
   const [activeChild, setActiveChild] = useState<string>("all");
 
   useEffect(() => {
-    let active = true;
-
-    (async () => {
-      const user = await getCurrentUser();
-      if (!active) return;
-
-      if (!user) {
-        const draft = readLocalDraft();
-        router.push(draft ? "/luach/login" : "/luach/onboarding");
-        return;
-      }
-
-      const dbProfile = await fetchProfile();
-      if (!active) return;
-
-      if (!dbProfile) {
-        router.push("/luach/onboarding");
-        return;
-      }
-      setProfile(dbProfile);
-    })();
+    // The profile lives in this browser — there is nothing to sign in to.
+    const saved = loadProfile();
+    if (!saved) {
+      router.push("/luach/onboarding");
+      return;
+    }
+    // Reading localStorage has to happen after mount — doing it during render
+    // would make the prerendered HTML and the hydrated tree disagree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProfile(saved);
 
     getEvents().then(setDbEvents);
     const channel = supabase
@@ -68,8 +57,7 @@ export default function MyCalendarPage() {
         getEvents().then(setDbEvents);
       })
       .subscribe();
-    return () => { active = false; supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { supabase.removeChannel(channel); };
   }, [router]);
 
   // איחוד מקור נתונים: DB אם יש, אחרת Demo
@@ -125,7 +113,7 @@ export default function MyCalendarPage() {
   const greeting = `שלום משפחת ${profile.familyName} 🌟`;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#fafaf7", padding: "16px" }}>
+    <div style={{ minHeight: "100vh", background: "var(--paper)", padding: "16px" }}>
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
 
         {/* Header */}
@@ -135,7 +123,7 @@ export default function MyCalendarPage() {
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap",
         }}>
           <div>
-            <h1 style={{ fontSize: 19, fontWeight: 500, margin: "0 0 4px", color: "#04342C" }}>
+            <h1 style={{ fontSize: 19, fontWeight: 500, margin: "0 0 4px", color: "var(--parent-dd)" }}>
               {greeting}
             </h1>
             <p style={{ fontSize: 12, color: "var(--parent-primary-dark)", margin: 0 }}>
@@ -239,13 +227,16 @@ export default function MyCalendarPage() {
           <Link href="/luach" style={{ fontSize: 12, color: "var(--text-secondary)", textDecoration: "none" }}>
             ← לוח כללי לכולם
           </Link>
-          <button onClick={async () => {
-              if (!confirm("להתנתק מהחשבון?")) return;
-              await signOutResident();
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirm("למחוק את ההעדפות שנשמרו במכשיר הזה?")) return;
+              clearProfile();
               router.push("/luach");
             }}
-            style={{ fontSize: 11, color: "var(--text-tertiary)", background: "none", border: "none", cursor: "pointer" }}>
-            התנתק
+            style={{ fontSize: 12, color: "var(--ink3)", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}
+          >
+            מחיקת ההעדפות מהמכשיר
           </button>
         </div>
       </div>
