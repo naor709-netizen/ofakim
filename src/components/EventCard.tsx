@@ -7,12 +7,26 @@ import {
 } from "@/lib/calendar";
 import { addToGoogleCalendar, shareWhatsapp } from "@/lib/export";
 
+export type EventLayout = "card" | "timeline";
+
 /**
- * The one event representation in the product. The home page, the calendar
- * and search results all render this, so an event looks the same wherever
- * a resident meets it.
+ * The one event representation in the product — same data, same actions,
+ * same disclosure behaviour everywhere a resident meets an event.
+ *
+ * Two layouts, because the two surfaces ask different questions. The week
+ * view is read down a single day, so `timeline` promotes the hour to the
+ * headline and hangs events off one spine. The year view is browsed by
+ * month, where a date block does more work than an hour, so it uses `card`.
  */
-export function EventCard({ event, today }: { event: CalendarEvent; today: number }) {
+export function EventCard({
+  event,
+  today,
+  layout = "card",
+}: {
+  event: CalendarEvent;
+  today: number;
+  layout?: EventLayout;
+}) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
@@ -47,6 +61,70 @@ export function EventCard({ event, today }: { event: CalendarEvent; today: numbe
     });
   }
 
+  const details = (
+    <>
+      {event.imageUrl && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={event.imageUrl} alt={`פוסטר האירוע ${event.name}`} className="ev-poster" />
+      )}
+      {event.responsible && (
+        <p className="ev-detail">
+          <span className="ev-detail-label">איש קשר:</span> {event.responsible}
+        </p>
+      )}
+      <div className="ev-actions">
+        <button type="button" className="btn sm" onClick={share}>שיתוף בוואטסאפ</button>
+        <button type="button" className="btn sm" onClick={toCalendar}>הוספה ליומן</button>
+      </div>
+    </>
+  );
+
+  // ---------------------------------------------------------------- timeline
+  if (layout === "timeline") {
+    return (
+      <article
+        className="tl-item"
+        data-open={open}
+        style={{ "--chip-c": event.categoryColor } as React.CSSProperties}
+      >
+        <span className="tl-node" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="tl-main"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(o => !o)}
+        >
+          <span className="tl-head">
+            <time className="tl-time" dateTime={start.toISOString().slice(0, 10)}>
+              {whenLabel(event)}
+            </time>
+            <span className="tl-toggle" aria-hidden="true"><Chevron /></span>
+          </span>
+
+          <h3 className="tl-name">{event.name}</h3>
+
+          {event.description && (
+            <p className={open ? "tl-desc" : "tl-desc clamp-2"}>{event.description}</p>
+          )}
+
+          <ul className="tl-meta">
+            {isNow && <li className="tl-now">מתקיים עכשיו</li>}
+            <li className="tl-cat">{event.categoryName}</li>
+            {event.location && <li>{event.location}</li>}
+            {event.ageGroups.length > 0 && <li>{event.ageGroups.join(" · ")}</li>}
+          </ul>
+        </button>
+
+        <div id={panelId} className="tl-panel">
+          <div className="tl-panel-body" inert={!open}>{details}</div>
+        </div>
+      </article>
+    );
+  }
+
+  // -------------------------------------------------------------------- card
   return (
     <article
       className="ev"
@@ -104,25 +182,7 @@ export function EventCard({ event, today }: { event: CalendarEvent; today: numbe
           collapsed actions out of the tab order and off screen readers. */}
       <div id={panelId} className="ev-panel">
         <div className="ev-panel-inner" inert={!open}>
-          <div className="ev-panel-body">
-            {event.imageUrl && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={event.imageUrl} alt={`פוסטר האירוע ${event.name}`} className="ev-poster" />
-            )}
-            {event.responsible && (
-              <p className="ev-detail">
-                <span className="ev-detail-label">איש קשר:</span> {event.responsible}
-              </p>
-            )}
-            <div className="ev-actions">
-              <button type="button" className="btn sm" onClick={share}>
-                שיתוף בוואטסאפ
-              </button>
-              <button type="button" className="btn sm" onClick={toCalendar}>
-                הוספה ליומן
-              </button>
-            </div>
-          </div>
+          <div className="ev-panel-body">{details}</div>
         </div>
       </div>
     </article>

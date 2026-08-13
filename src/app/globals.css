@@ -621,6 +621,98 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 }
 
 /* =====================================================================
+   Timeline — the week view's event layout.
+   One spine per day with a node per event, and the time promoted to the
+   headline: the hour is what a parent scans for, so it gets the weight
+   the card layout gave to the name.
+   Values baked from the accepted variant (spine: line, time 1.55rem,
+   category tint on).
+   ===================================================================== */
+.tl-list {
+  position: relative;
+  display: grid; gap: var(--s5);
+  padding-inline-start: 22px;
+}
+.tl-list::before {
+  content: ''; position: absolute;
+  inset-block: 10px; inset-inline-start: 5px;
+  width: 1px; background: var(--line2);
+}
+.tl-item { position: relative; }
+.tl-node {
+  position: absolute; inset-inline-start: -21px; top: 9px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--chip-c, var(--ink3));
+  transition: scale var(--dur) var(--ease-out);
+}
+.tl-item:hover .tl-node { scale: 1.25; }
+
+.tl-main {
+  display: block; width: 100%; padding: 0;
+  background: none; border: none; text-align: start;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.tl-head { display: flex; align-items: baseline; gap: var(--s3); }
+.tl-time {
+  flex: 1; min-width: 0;
+  font-size: 1.55rem; font-weight: 800; line-height: 1.05;
+  letter-spacing: -0.03em; font-feature-settings: 'tnum';
+  color: var(--ink);
+}
+.tl-toggle {
+  flex-shrink: 0; width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--paper2); color: var(--ink2);
+  transition: transform var(--dur-slow) var(--ease-out), background var(--dur-fast);
+}
+.tl-main:hover .tl-toggle { background: var(--line); }
+.tl-item[data-open="true"] .tl-toggle { transform: rotate(180deg); }
+.tl-toggle svg { display: block; }
+
+.tl-name {
+  font-size: var(--t-body); font-weight: 600; line-height: 1.35;
+  margin: 5px 0 0; color: var(--ink);
+}
+.tl-desc {
+  font-size: var(--t-sm); color: var(--ink2);
+  margin: 5px 0 0; max-width: 56ch;
+}
+.tl-meta {
+  display: flex; flex-wrap: wrap; gap: 7px;
+  margin: 10px 0 0; padding: 0; list-style: none;
+}
+.tl-meta li {
+  font-size: var(--t-xs); font-weight: 600; color: var(--ink3);
+  border: 1px solid var(--line); border-radius: var(--r-full);
+  padding: 3px 10px; white-space: nowrap;
+}
+.tl-meta .tl-cat {
+  color: color-mix(in oklab, var(--chip-c) 74%, #000);
+  background: color-mix(in oklab, var(--chip-c) 9%, #fff);
+  border-color: color-mix(in oklab, var(--chip-c) 24%, #fff);
+}
+.tl-meta .tl-now {
+  color: var(--parent-d); background: var(--parent-ll); border-color: var(--parent-l);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.tl-meta .tl-now::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--parent); animation: pulse-dot 2s infinite;
+}
+
+.tl-panel {
+  height: 0; overflow: hidden;
+  transition: height var(--dur-slow) var(--ease-out);
+}
+.tl-item[data-open="true"] .tl-panel { height: auto; }
+.tl-panel-body { padding-top: var(--s3); }
+
+@media (max-width: 480px) {
+  .tl-time { font-size: 1.375rem; }
+}
+
+/* =====================================================================
    Day heading
    ===================================================================== */
 .day-head {

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { loadEvents, loadCategories, type DbEvent, type DbCategory } from "@/lib/events";
 import {
   toCalendarEvents, groupByDay, matchesAudience, weekStartOf, startOfDay,
   addDays, weekRangeLabel, fmtWeekday, fmtDayMonth, relativeDayLabel,
-  hebrewDate, holidaysOn, greeting, occursOn, DAY_NAMES_SHORT, MONTHS,
+  hebrewDate, holidaysOn, greeting, occursOn, DAY_NAMES_SHORT,
   AUDIENCES, type AudienceId,
 } from "@/lib/calendar";
 import { EventCard } from "@/components/EventCard";
@@ -25,7 +25,19 @@ export default function HomePage() {
   // Which way the week last moved, so the swap animates toward the change
   // instead of blinking in place.
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
-  const daysRef = useRef<HTMLDivElement>(null);
+
+  // This page is prerendered, so anything derived from the clock is frozen at
+  // build time in the HTML — a stale date, the wrong greeting, and text that
+  // visibly changes once React takes over. Date-dependent text is therefore
+  // held back until the browser has mounted and can speak for the reader's
+  // own clock and timezone.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    // The one legitimate "did we reach the browser yet" signal; there is no
+    // render-time way to ask, which is the whole point.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +114,7 @@ export default function HomePage() {
   /** Clicking a day in the strip scrolls to it rather than filtering — the
    *  week stays whole, which is what the strip is for. */
   function focusDay(dayTs: number) {
-    const el = daysRef.current?.querySelector<HTMLElement>(`[data-day="${dayTs}"]`);
+    const el = document.querySelector<HTMLElement>(`[data-day="${dayTs}"]`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
@@ -120,14 +132,16 @@ export default function HomePage() {
       <section className="today-band" aria-labelledby="today-heading">
         <div className="today-band-inner">
           <div className="today-top">
+            {/* Placeholders keep the band the same height before and after
+                mount, so nothing shifts when the real date arrives. */}
             <div className="today-head">
-              <p className="today-greet">{greeting()}</p>
+              <p className="today-greet">{mounted ? greeting() : " "}</p>
               <h1 id="today-heading" className="today-date">
-                {fmtWeekday(today)}, {fmtDayMonth(today)}
+                {mounted ? `${fmtWeekday(today)}, ${fmtDayMonth(today)}` : " "}
               </h1>
-              <p className="today-hebrew">{hebrewDate(today)}</p>
+              <p className="today-hebrew">{mounted ? hebrewDate(today) : " "}</p>
 
-              {todayHolidays.length > 0 && (
+              {mounted && todayHolidays.length > 0 && (
                 <p className="today-holiday">{todayHolidays.join(" · ")}</p>
               )}
             </div>
@@ -137,14 +151,14 @@ export default function HomePage() {
               <Arrow dir="back" />
             </button>
             <span className="wk-nav-label">
-              {isThisWeek ? "השבוע" : weekRangeLabel(weekStart, weekEnd)}
+              {!mounted ? " " : isThisWeek ? "השבוע" : weekRangeLabel(weekStart, weekEnd)}
               <span className="wk-nav-sub">
-                {loading
+                {!mounted || loading
                   ? "טוען…"
                   : weekCount === 0 ? "אין אירועים"
                   : weekCount === 1 ? "אירוע אחד"
                   : `${weekCount} אירועים`}
-                {isThisWeek && !loading && ` · ${weekRangeLabel(weekStart, weekEnd)}`}
+                {mounted && isThisWeek && !loading && ` · ${weekRangeLabel(weekStart, weekEnd)}`}
               </span>
             </span>
               <button type="button" className="wk-nav-btn" onClick={() => goWeek(1)} aria-label="השבוע הבא">
@@ -154,7 +168,9 @@ export default function HomePage() {
           </div>
 
           <div className="wk week-swap" data-dir={dir} key={weekStart} role="group" aria-label="ימי השבוע">
-            {cells.map((c, i) => (
+            {!mounted
+              ? Array.from({ length: 7 }, (_, i) => <span key={i} className="wk-cell" aria-hidden="true" />)
+              : cells.map((c, i) => (
               <button
                 key={c.dayTs}
                 type="button"
@@ -223,7 +239,6 @@ export default function HomePage() {
           </div>
         ) : days.length > 0 ? (
           <div
-            ref={daysRef}
             className="stagger week-swap"
             data-dir={dir}
             key={`${weekStart}-${audience}`}
@@ -237,8 +252,10 @@ export default function HomePage() {
                 aria-label={`${fmtWeekday(day.dayTs)} ${fmtDayMonth(day.dayTs)}`}
               >
                 <DayHeading dayTs={day.dayTs} isToday={day.isToday} today={today} />
-                <div style={{ display: "grid", gap: "var(--s3)" }}>
-                  {day.events.map(e => <EventCard key={e.id} event={e} today={today} />)}
+                <div className="tl-list">
+                  {day.events.map(e => (
+                    <EventCard key={e.id} event={e} today={today} layout="timeline" />
+                  ))}
                 </div>
               </section>
             ))}
@@ -422,8 +439,11 @@ function StaffEntry() {
           </Link>
         </div>
 
+        {/* No date here. It rendered empty on the server and filled in on
+            hydration, so the last line of the page visibly grew after load —
+            and it restated what the top of the page already says. */}
         <p style={{ color: "#8E97A4", fontSize: "var(--t-xs)", marginTop: "var(--s6)" }}>
-          עיריית אופקים · מנהל החינוך ומחלקת הנוער · {MONTHS[new Date().getMonth()]} {new Date().getFullYear()}
+          עיריית אופקים · מנהל החינוך ומחלקת הנוער
         </p>
       </div>
     </footer>

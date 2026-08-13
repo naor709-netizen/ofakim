@@ -6,7 +6,7 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { loadEvents, loadCategories, type DbEvent, type DbCategory } from "@/lib/events";
 import {
   toCalendarEvents, matchesAudience, startOfDay, MONTHS, SCHOOL_YEAR_MONTHS,
-  currentSchoolYearStart, schoolYearLabel, yearForMonth, fmtDayMonth,
+  currentSchoolYearStart, schoolYearLabel, yearForMonth,
   AUDIENCES, type AudienceId, type CalendarEvent,
 } from "@/lib/calendar";
 import { generateICal, downloadICal } from "@/lib/export";
@@ -252,8 +252,12 @@ export default function LuachPage() {
           </Link>
         </div>
 
+        {/* No "last updated" stamp: it printed today's date rather than when
+            the calendar actually changed, which tells a parent the listings
+            are fresh when they may not be. It also baked the build date into
+            the prerendered HTML and then changed on hydration. */}
         <p style={{ marginTop: "var(--s6)", fontSize: "var(--t-xs)", color: "var(--ink3)", textAlign: "center" }}>
-          עודכן לאחרונה {fmtDayMonth(today)} · <Link href="/login" style={{ color: "var(--ink3)", fontWeight: 600 }}>כניסת צוות</Link>
+          <Link href="/login" style={{ color: "var(--ink3)", fontWeight: 600 }}>כניסת צוות</Link>
         </p>
       </main>
     </div>
