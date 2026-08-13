@@ -11,6 +11,7 @@ import {
   AUDIENCES, type AudienceId,
 } from "@/lib/calendar";
 import { EventCard } from "@/components/EventCard";
+import { WeekRail } from "@/components/WeekRail";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LoadError } from "@/components/LoadError";
 
@@ -109,6 +110,13 @@ export default function HomePage() {
   function jumpTo(ts: number) {
     setDir(ts > weekStart ? "fwd" : "back");
     setWeekStart(weekStartOf(ts));
+  }
+
+  /** Picking a tile in the rail takes you to that event in the list below,
+   *  so the rail never becomes a place content only exists once. */
+  function focusEvent(id: string) {
+    const el = document.querySelector<HTMLElement>(`[data-event="${id}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   /** Clicking a day in the strip scrolls to it rather than filtering — the
@@ -228,6 +236,15 @@ export default function HomePage() {
             })}
           </div>
         </fieldset>
+
+        {/* ---------- This week at a glance ---------- */}
+        {!loading && (
+          <WeekRail
+            events={days.flatMap(d => d.events)}
+            today={today}
+            onPick={e => focusEvent(e.id)}
+          />
+        )}
 
         {/* ---------- The week ---------- */}
         {loading ? (

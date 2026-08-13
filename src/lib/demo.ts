@@ -85,13 +85,14 @@ function eventsAroundToday(): DbEvent[] {
   const spec: Array<{
     id: string; name: string; categoryId: string; description: string;
     from: number; to: number; startTime: string | null; endTime: string | null;
-    location: string; ageGroups: string[]; responsible: string;
+    location: string; ageGroups: string[]; responsible: string; poster?: string;
   }> = [
     {
       id: "demo-1", name: "חוג רובוטיקה — מפגש פתיחה", categoryId: "elementary",
       description: "מפגש היכרות פתוח להורים ולילדים. אפשר להצטרף גם באמצע השנה.",
       from: 0, to: 0, startTime: "17:00", endTime: "18:30",
       location: "המגנט", ageGroups: ["א-ו"], responsible: "מיכל כהן",
+      poster: "/demo/poster-robotics.svg",
     },
     {
       id: "demo-2", name: "ערב הורים — כיתות ז׳", categoryId: "secondary",
@@ -104,6 +105,7 @@ function eventsAroundToday(): DbEvent[] {
       description: "משחקים, דוכני יצירה ומתקנים מתנפחים לכל המשפחה. כניסה חופשית.",
       from: 1, to: 1, startTime: "18:00", endTime: "21:00",
       location: "פארק העירוני", ageGroups: ["משפחות"], responsible: "מחלקת הנוער",
+      poster: "/demo/poster-park.svg",
     },
     {
       id: "demo-4", name: "טיול משפחות לנחל", categoryId: "social",
@@ -137,7 +139,7 @@ function eventsAroundToday(): DbEvent[] {
       age_groups: s.ageGroups,
       responsible: s.responsible,
       status: "published" as const,
-      image_url: null,
+      image_url: s.poster ?? null,
       created_at: "", updated_at: "",
       categories: category
         ? { id: category.id, name: category.name, department: category.department, color: category.color, display_order: 0 }

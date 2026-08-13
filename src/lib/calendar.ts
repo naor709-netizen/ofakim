@@ -1,4 +1,4 @@
-import { HDate, gematriya, getHolidaysOnDate, flags } from "@hebcal/core";
+import { HDate, gematriya, getHolidaysOnDate, Locale } from "@hebcal/core";
 import type { DbEvent, DbCategory } from "./events";
 
 // =====================================================================
@@ -143,16 +143,41 @@ export function hebrewDayOfMonth(ts: number): string {
   return gematriya(new HDate(new Date(ts)).getDate());
 }
 
-// Festivals, fasts and modern holidays. Deliberately excludes the liturgical
-// bookkeeping hebcal also returns — Rosh Chodesh, the omer count, the weekly
-// parsha — which is noise on a municipal events calendar.
-const HOLIDAY_MASK =
-  flags.CHAG |
-  flags.MODERN_HOLIDAY |
-  flags.MINOR_HOLIDAY |
-  flags.MAJOR_FAST |
-  flags.CHOL_HAMOED |
-  flags.CHANUKAH_CANDLES;
+/**
+ * The holidays a parent checking a city calendar actually needs.
+ *
+ * An allowlist rather than a flag filter: hebcal's MINOR_HOLIDAY bucket
+ * holds Chanukah and Purim alongside observances like Rosh Hashana
+ * LaMa'aser Behemah, which means nothing to almost anyone reading this
+ * and crowds out the day's events. Matched on hebcal's untranslated
+ * `desc`, which is stable across locales and versions.
+ */
+// Single-day holidays: matched exactly. Loose prefix matching is what let
+// "Yom Kippur Katan Elul" and "Rosh Hashana LaBehemot" through — both are
+// real observances, neither belongs on a parent's events calendar.
+const EXACT_HOLIDAYS = new Set([
+  "Yom Kippur", "Tu BiShvat", "Purim", "Shushan Purim", "Lag BaOmer",
+  "Yom HaShoah", "Yom HaZikaron", "Yom HaAtzma'ut", "Yom Yerushalayim",
+  "Shmini Atzeret", "Simchat Torah", "Tish'a B'Av",
+  // The eves of the major festivals: schools let out early and the city
+  // changes rhythm, so they belong on a calendar of what's happening.
+  "Erev Rosh Hashana", "Erev Yom Kippur", "Erev Sukkot",
+  "Erev Pesach", "Erev Shavuot",
+]);
+
+// Multi-day festivals, where hebcal appends a day marker: "Pesach III",
+// "Chanukah: 2 Candles", "Rosh Hashana 5787". The suffix must be a Roman
+// numeral, a number, or a colon — anything else is a different observance
+// that merely starts with the same words.
+const FESTIVAL_PREFIXES = ["Rosh Hashana", "Sukkot", "Pesach", "Shavuot", "Chanukah"];
+const FESTIVAL_SUFFIX = /^(?::|\s+(?:[IVX]+\b|\d))/;
+
+function isShownHoliday(desc: string): boolean {
+  if (EXACT_HOLIDAYS.has(desc)) return true;
+  return FESTIVAL_PREFIXES.some(
+    p => desc.startsWith(p) && FESTIVAL_SUFFIX.test(desc.slice(p.length))
+  );
+}
 
 /**
  * Hebrew holiday names falling on a date, Israel scheme.
@@ -165,11 +190,18 @@ export function holidaysOn(ts: number): string[] {
   try {
     const events = getHolidaysOnDate(new HDate(new Date(ts)), true) ?? [];
     const names = events
-      .filter(e => (e.getFlags() & HOLIDAY_MASK) !== 0)
+      .filter(e => isShownHoliday(e.getDesc()))
       .map(e => e.render("he"))
-      // Chanukah renders as "חנוכה: נר ג׳" — the day-count is detail we
-      // don't need in a one-line label.
-      .map(n => n.split(":")[0].trim());
+      // Chanukah renders as "חנוכה: נר ג׳" — the candle count is detail
+      // that doesn't fit a one-line label.
+      .map(n => n.split(":")[0].trim())
+      // hebcal renders Hebrew with nikkud; nothing else in this UI has it,
+      // and it is unreadable at label sizes.
+      .map(n => Locale.hebrewStripNikkud(n))
+      // "ראש השנה 5787" — the Hebrew year arrives in Latin digits, which
+      // reads as a typo next to Hebrew numerals. The band already says
+      // which year it is.
+      .map(n => n.replace(/\s+\d{4}$/, "").trim());
     return [...new Set(names)];
   } catch {
     return [];

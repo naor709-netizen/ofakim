@@ -175,14 +175,26 @@ img { max-width: 100%; }
 }
 :focus:not(:focus-visible) { outline: none; }
 
+/* Hidden by clipping, not by a -9999px offset. In RTL the inline start is
+   the right edge, so an offset element sits *past* it and stretches the
+   scrollable width — the page then scrolls sideways on every route. */
 .skip-link {
-  position: absolute; inset-inline-start: -9999px; top: 0;
+  position: absolute; top: 0; inset-inline-start: 0;
   z-index: var(--z-toast);
   background: var(--ink); color: #fff;
-  padding: var(--s3) var(--s4); border-radius: 0 0 var(--r-md) 0;
+  border-radius: 0 0 var(--r-md) 0;
   font-size: var(--t-sm); font-weight: 600; text-decoration: none;
+  white-space: nowrap;
+  /* Padding is zeroed while hidden: with border-box the box can't shrink
+     below its own padding, so a padded 1px box is still 32px wide — and at
+     the RTL start edge those 32px become horizontal page scroll. */
+  width: 1px; height: 1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%);
 }
-.skip-link:focus { inset-inline-start: 0; }
+.skip-link:focus {
+  width: auto; height: auto; padding: var(--s3) var(--s4);
+  overflow: visible; clip-path: none;
+}
 
 /* Available to a screen reader, invisible on screen. */
 .sr-only {
@@ -420,10 +432,11 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   color: var(--parent-d); background: var(--parent-ll);
   border-color: var(--parent-l);
 }
+/* Static dot. A pulsing indicator on every in-progress event turned the
+   list into a field of blinking lights. */
 .chip.ev-live::before {
   content: ''; width: 6px; height: 6px; border-radius: 50%;
   background: var(--parent); flex-shrink: 0;
-  animation: pulse-dot 2s infinite;
 }
 .ev-desc {
   margin: 8px 0 0; font-size: var(--t-sm); font-weight: 400;
@@ -497,7 +510,7 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   margin: 0;
 }
 .today-date {
-  font-size: 1.625rem; font-weight: 800; letter-spacing: -0.02em;
+  font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em;
   line-height: 1.2; margin: 2px 0 0;
 }
 .today-hebrew {
@@ -509,8 +522,9 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   display: inline-flex; align-items: center; gap: 6px;
   margin-top: var(--s3);
   padding: 4px 12px; border-radius: var(--r-full);
-  background: var(--accent); color: #3A2A00;
-  font-size: var(--t-xs); font-weight: 700;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: var(--t-xs); font-weight: 600;
 }
 
 /* ---- Week strip ---- */
@@ -546,15 +560,15 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 .wk-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wk-cell[data-empty="true"] { opacity: 0.55; }
 .wk-cell[data-today="true"] {
-  background: rgba(255, 210, 63, 0.18);
-  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.55);
 }
 .wk-dow {
   font-size: 0.6875rem; font-weight: 600;
   color: rgba(255, 255, 255, 0.72);
 }
-.wk-cell[data-today="true"] .wk-dow { color: var(--accent); }
-.wk-num { font-size: 1rem; font-weight: 700; line-height: 1; }
+.wk-cell[data-today="true"] .wk-dow { color: #fff; }
+.wk-num { font-size: 1rem; font-weight: 600; line-height: 1; }
 .wk-dots { display: flex; gap: 3px; min-height: 6px; align-items: center; }
 .wk-dot {
   width: 5px; height: 5px; border-radius: 50%;
@@ -563,7 +577,7 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 .wk-more { font-size: 0.625rem; font-weight: 700; opacity: 0.85; }
 .wk-holiday {
   width: 100%; text-align: center;
-  font-size: 0.625rem; font-weight: 700; color: var(--accent);
+  font-size: 0.625rem; font-weight: 600; color: rgba(255, 255, 255, 0.72);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -621,6 +635,112 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 }
 
 /* =====================================================================
+   Week rail — this week at a glance.
+   A swipeable strip, never an auto-rotating carousel: rotation would put
+   most of the week behind a timer. Everything here also appears in the
+   list below, so the rail is a second way in, not the only one.
+   ===================================================================== */
+.rail { margin-bottom: var(--s6); }
+.rail-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s3); margin-bottom: var(--s3);
+}
+.rail-title { font-size: var(--t-h3); font-weight: 600; margin: 0; }
+.rail-nav { display: flex; gap: 6px; }
+.rail-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line2); background: var(--surface);
+  color: var(--ink2); cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast);
+}
+.rail-btn:hover:not(:disabled) { background: var(--paper2); color: var(--ink); }
+.rail-btn:disabled { opacity: 0.35; cursor: default; }
+/* Pointer-only affordance: touch users swipe, and the buttons would just
+   eat room that the tiles use better. */
+@media (pointer: coarse) { .rail-nav { display: none; } }
+
+.rail-track {
+  display: flex; gap: var(--s3);
+  list-style: none; margin: 0; padding: 0 0 var(--s2);
+  overflow-x: auto; overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  scrollbar-width: none;
+  /* Without this the tiles' width still counts toward the *document's*
+     scrollable area, so the whole page scrolls sideways alongside the rail
+     — and in RTL that drags the layout off its start edge. Verified: the
+     tiles do fit their own boxes, so this contains the scroller rather
+     than hiding a content overflow. Also isolates paint while swiping. */
+  contain: paint;
+}
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-item { flex: 0 0 auto; scroll-snap-align: start; width: 232px; }
+@media (max-width: 480px) { .rail-item { width: 76vw; max-width: 280px; } }
+
+.rail-card {
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  padding: 0; overflow: hidden;
+  background: var(--surface); color: inherit; font: inherit; text-align: start;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease-out),
+              translate var(--dur) var(--ease-out);
+}
+.rail-card:hover { border-color: var(--line2); translate: 0 -2px; }
+.rail-card:active { translate: 0; }
+
+.rail-art {
+  position: relative; display: block;
+  aspect-ratio: 4 / 3; overflow: hidden;
+  background: color-mix(in oklab, var(--chip-c) 7%, var(--paper2));
+}
+.rail-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* No poster: the date becomes the artwork, in the category's own colour. */
+.rail-fallback {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  color: color-mix(in oklab, var(--chip-c) 72%, #000);
+}
+.rail-fb-day { font-size: 2rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.rail-fb-mon { font-size: var(--t-sm); font-weight: 600; }
+.rail-fb-heb { font-size: var(--t-xs); font-weight: 500; opacity: 0.7; margin-top: 2px; }
+
+.rail-live {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: var(--r-full);
+  background: var(--parent-dd); color: #fff;
+  font-size: 0.6875rem; font-weight: 600;
+}
+
+.rail-body { display: block; padding: var(--s3) var(--s3) var(--s4); }
+.rail-when {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--t-xs); font-weight: 600; color: var(--ink2);
+}
+.rail-when::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chip-c); flex-shrink: 0;
+}
+.rail-name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--t-sm); font-weight: 600; line-height: 1.35;
+  color: var(--ink); margin-top: 3px;
+}
+.rail-place {
+  display: block; font-size: var(--t-xs); color: var(--ink3);
+  margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-track { scroll-behavior: auto; }
+}
+
+/* =====================================================================
    Timeline — the week view's event layout.
    One spine per day with a node per event, and the time promoted to the
    headline: the hour is what a parent scans for, so it gets the weight
@@ -656,8 +776,8 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 .tl-head { display: flex; align-items: baseline; gap: var(--s3); }
 .tl-time {
   flex: 1; min-width: 0;
-  font-size: 1.55rem; font-weight: 800; line-height: 1.05;
-  letter-spacing: -0.03em; font-feature-settings: 'tnum';
+  font-size: 1.25rem; font-weight: 700; line-height: 1.15;
+  letter-spacing: -0.02em; font-feature-settings: 'tnum';
   color: var(--ink);
 }
 .tl-toggle {
@@ -679,27 +799,27 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   margin: 5px 0 0; max-width: 56ch;
 }
 .tl-meta {
-  display: flex; flex-wrap: wrap; gap: 7px;
+  display: flex; flex-wrap: wrap; gap: 0 7px;
   margin: 10px 0 0; padding: 0; list-style: none;
 }
+/* Plain text with separators rather than a row of pills: four bordered
+   capsules per event was most of the page's visual noise. */
 .tl-meta li {
-  font-size: var(--t-xs); font-weight: 600; color: var(--ink3);
-  border: 1px solid var(--line); border-radius: var(--r-full);
-  padding: 3px 10px; white-space: nowrap;
+  font-size: var(--t-xs); font-weight: 500; color: var(--ink3);
+  white-space: nowrap;
+}
+.tl-meta li + li::before {
+  content: '·'; margin-inline-end: 7px; color: var(--ink4);
 }
 .tl-meta .tl-cat {
-  color: color-mix(in oklab, var(--chip-c) 74%, #000);
-  background: color-mix(in oklab, var(--chip-c) 9%, #fff);
-  border-color: color-mix(in oklab, var(--chip-c) 24%, #fff);
-}
-.tl-meta .tl-now {
-  color: var(--parent-d); background: var(--parent-ll); border-color: var(--parent-l);
   display: inline-flex; align-items: center; gap: 5px;
+  font-weight: 600; color: var(--ink2);
 }
-.tl-meta .tl-now::before {
+.tl-meta .tl-cat::after {
   content: ''; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--parent); animation: pulse-dot 2s infinite;
+  background: var(--chip-c); flex-shrink: 0;
 }
+.tl-meta .tl-now { color: var(--parent-d); font-weight: 600; }
 
 .tl-panel {
   height: 0; overflow: hidden;
@@ -709,7 +829,7 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
 .tl-panel-body { padding-top: var(--s3); }
 
 @media (max-width: 480px) {
-  .tl-time { font-size: 1.375rem; }
+  .tl-time { font-size: 1.125rem; }
 }
 
 /* =====================================================================
@@ -719,20 +839,18 @@ input[type="date"], input[type="time"], input[type="number"], textarea, select {
   display: flex; align-items: baseline; flex-wrap: wrap;
   gap: var(--s2); margin-bottom: var(--s3);
 }
-.day-head-name { font-size: var(--t-h3); font-weight: 700; margin: 0; }
-.day-head-date { font-size: var(--t-sm); font-weight: 600; color: var(--ink2); }
+.day-head-name { font-size: var(--t-h3); font-weight: 600; margin: 0; }
+.day-head-date { font-size: var(--t-sm); font-weight: 500; color: var(--ink3); }
 .day-head-today {
-  font-size: var(--t-xs); font-weight: 700; color: var(--ink);
-  background: var(--accent); padding: 2px 10px; border-radius: var(--r-full);
-}
-.day-head-rel {
-  font-size: var(--t-xs); font-weight: 700; color: var(--ink2);
-  background: var(--paper2); padding: 2px 10px; border-radius: var(--r-full);
-}
-.day-head-holiday {
-  font-size: var(--t-xs); font-weight: 700; color: var(--parent-d);
+  font-size: var(--t-xs); font-weight: 600; color: var(--parent-d);
   background: var(--parent-ll); border: 1px solid var(--parent-l);
   padding: 1px 10px; border-radius: var(--r-full);
+}
+.day-head-rel {
+  font-size: var(--t-xs); font-weight: 500; color: var(--ink3);
+}
+.day-head-holiday {
+  font-size: var(--t-xs); font-weight: 600; color: var(--ink2);
 }
 .day-head-rule { flex: 1; min-width: 20px; height: 1px; background: var(--line); }
 

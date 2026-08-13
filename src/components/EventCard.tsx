@@ -85,6 +85,7 @@ export function EventCard({
       <article
         className="tl-item"
         data-open={open}
+        data-event={event.id}
         style={{ "--chip-c": event.categoryColor } as React.CSSProperties}
       >
         <span className="tl-node" aria-hidden="true" />
