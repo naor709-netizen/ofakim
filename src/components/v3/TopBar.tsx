@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadSession, clearSession, type AppUser } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
+import { signOut } from "@/lib/auth";
+import { useAppUser } from "@/lib/useAppUser";
 
 interface TopBarProps {
   title?: string;
@@ -32,22 +32,11 @@ export function TopBar({
 }: TopBarProps) {
   const c = VARIANT_COLORS[variant];
   const router = useRouter();
-  const [user, setUser] = useState<AppUser | null>(null);
+  const { user } = useAppUser();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    setUser(loadSession());
-    function onStorage(e: StorageEvent) {
-      if (e.key === "ofakim-session") setUser(loadSession());
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
   async function handleLogout() {
-    clearSession();
-    try { await supabase.auth.signOut(); } catch {}
-    setUser(null);
+    await signOut();
     setMenuOpen(false);
     router.push("/");
   }

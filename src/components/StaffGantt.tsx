@@ -15,7 +15,7 @@ import { getCategories, getEvents, createEvent, updateEvent, deleteEvent, upload
 import { logAudit, getInfrastructures, createInfrastructure, type Infrastructure } from "@/lib/infrastructure";
 
 const INFRA_TYPES = ["אולם", "מועדון", "אולם ספורט", "בית ספר", "גן", "מרחב חוץ", "אחר"];
-import { loadSession, clearSession, type AppUser } from "@/lib/auth";
+import { getAppUser, signOut, type AppUser } from "@/lib/auth";
 import { useToast } from "@/components/Toast";
 import { TopBar } from "@/components/v3/TopBar";
 import { IcsImportModal, type IcsImportPayload } from "@/components/IcsImportModal";
@@ -113,22 +113,30 @@ export default function StaffGantt({ department }: StaffGanttProps) {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    const session = loadSession();
-    if (!session) {
-      router.push("/login?dept=" + department);
-      return;
-    }
-    if (session.role !== "admin" && session.department !== department) {
-      // עובד שמנסה להיכנס למחלקה לא שלו - מנתב לשלו
-      router.push(session.department === "education" ? "/education" : "/youth");
-      return;
-    }
-    setUser(session);
-    setAuthChecked(true);
+    let cancelled = false;
+    getAppUser().then(session => {
+      if (cancelled) return;
+      if (!session) {
+        router.replace(`/login?next=${encodeURIComponent("/" + department)}`);
+        return;
+      }
+      if (!session.active) {
+        router.replace("/login");
+        return;
+      }
+      if (session.role !== "admin" && session.department !== department) {
+        // עובד שמנסה להיכנס למחלקה לא שלו - מנתב לשלו
+        router.replace(session.department === "youth" ? "/youth" : "/education");
+        return;
+      }
+      setUser(session);
+      setAuthChecked(true);
+    });
+    return () => { cancelled = true; };
   }, [router, department]);
 
-  function handleLogout() {
-    clearSession();
+  async function handleLogout() {
+    await signOut();
     router.push("/");
   }
 

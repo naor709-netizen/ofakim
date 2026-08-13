@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="פוסטר לדוגמה — פעילות קיץ בפארק">
+  <rect width="400" height="300" fill="#FDE9EF"/>
+  <circle cx="318" cy="66" r="40" fill="#FFD23F"/>
+  <g stroke="#B33F68" stroke-width="6" stroke-linecap="round" opacity="0.85">
+    <path d="M46 210c26-34 58-34 84 0"/>
+    <path d="M130 210c26-34 58-34 84 0"/>
+    <path d="M214 210c26-34 58-34 84 0"/>
+  </g>
+  <g fill="#12805D">
+    <path d="M96 214c0-30 14-52 32-52s32 22 32 52z"/>
+    <path d="M236 214c0-24 11-42 26-42s26 18 26 42z"/>
+  </g>
+  <rect x="0" y="214" width="400" height="86" fill="#12805D"/>
+  <g fill="#B33F68">
+    <circle cx="92" cy="252" r="13"/><circle cx="200" cy="264" r="9"/><circle cx="300" cy="248" r="11"/>
+  </g>
+  <g fill="#FFFFFF" opacity="0.92">
+    <circle cx="150" cy="262" r="6"/><circle cx="252" cy="256" r="5"/><circle cx="348" cy="266" r="7"/>
+  </g>
+</svg>

@@ -7,7 +7,7 @@ import {
   getCategories, createCategory, updateCategory, deleteCategory,
   type DbCategory, type CategoryDept,
 } from "@/lib/events";
-import { loadSession } from "@/lib/auth";
+import { getAppUser } from "@/lib/auth";
 import { TopBar } from "@/components/v3/TopBar";
 import { useToast } from "@/components/Toast";
 
@@ -47,12 +47,16 @@ export default function CategoriesPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const session = loadSession();
-    if (!session || session.role !== "admin") {
-      router.push("/login");
-      return;
-    }
-    refresh();
+    let cancelled = false;
+    getAppUser().then(session => {
+      if (cancelled) return;
+      if (!session || !session.active || session.role !== "admin") {
+        router.replace("/login?next=%2Fadmin%2Fcategories");
+        return;
+      }
+      refresh();
+    });
+    return () => { cancelled = true; };
   }, [router]);
 
   async function refresh() {

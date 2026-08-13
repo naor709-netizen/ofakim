@@ -1,99 +1,149 @@
-@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=Rubik:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
+/* =====================================================================
+   Ofakim portal — design tokens. See DESIGN.md.
+   Fonts are loaded self-hosted via next/font in layout.tsx (--font-heebo).
+   ===================================================================== */
+
 :root {
-  /* === מערכת צבעים מאוחדת — V3 === */
-  /* מנהל החינוך */
-  --edu: #185FA5; --edu-d: #0C447C; --edu-dd: #042C53;
-  --edu-l: #B5D4F4; --edu-ll: #E6F1FB;
-  /* legacy aliases */
+  /* ---- Neutrals ----
+     Tinted a few thousandths toward the municipal blue, never toward warm.
+     --ink3 is the muted floor: anything lighter fails 4.5:1 and is not text. */
+  --paper:   #F8F9FB;
+  --paper2:  #EFF2F6;
+  --surface: #FFFFFF;
+  --ink:     #1B2430;   /* 15.0:1 on white */
+  --ink2:    #46505E;   /*  8.5:1 */
+  --ink3:    #5F6978;   /*  5.6:1 on white, 4.7:1 on --paper — muted text floor.
+                            Sized to clear AA against the *tinted* page too, not
+                            just against white, which is where muted grays fail. */
+  --ink4:    #A6AFBC;   /*  2.4:1 — dividers and disabled glyphs only, NEVER text */
+  --line:    rgba(27, 36, 48, 0.12);
+  --line2:   rgba(27, 36, 48, 0.20);
+
+  /* ---- Departments ----
+     Base is safe as a fill under white text (≥4.5:1).
+     -d is the only variant allowed to carry text on a light surface. */
+  --edu:    #185FA5;  --edu-d:  #0C447C;  --edu-dd: #042C53;
+  --edu-l:  #B5D4F4;  --edu-ll: #E6F1FB;
+
+  --youth:  #C24F27;  --youth-d: #8C3718;  --youth-dd: #5E240F;
+  --youth-l:#F5C4B3;  --youth-ll:#FAECE7;
+
+  --parent: #12805D;  --parent-d: #0B5D44;  --parent-dd: #04342C;
+  --parent-l:#9FE1CB; --parent-ll:#E1F5EE;
+
+  --bot:    #5B51C2;  --bot-d: #3E3690;  --bot-ll: #EEEDFE;
+
+  /* ---- State ---- */
+  --focus:   #185FA5;
+  --focus-ring: rgba(24, 95, 165, 0.40);
+  --danger:  #B3261E;  --danger-ll: #FDECEA;
+  --warning: #8A5A00;  --warning-ll: #FDF3E0;
+  --success: #0B5D44;  --success-ll: #E1F5EE;
+  --info:    #0C447C;  --info-ll: #E6F1FB;
+
+  /* Reserved for the "today" marker and live indicators. Not a text colour. */
+  --accent: #FFD23F;
+
+  /* ---- Type ---- */
+  --font: var(--font-heebo), system-ui, -apple-system, sans-serif;
+
+  --t-display: 2.25rem;  /* 36 */
+  --t-h1:      1.75rem;  /* 28 */
+  --t-h2:      1.375rem; /* 22 */
+  --t-h3:      1.125rem; /* 18 */
+  --t-body:    1rem;     /* 16 — also the input floor: smaller triggers iOS zoom */
+  --t-sm:      0.875rem; /* 14 */
+  --t-xs:      0.75rem;  /* 12 */
+
+  /* ---- Space (4px base) ---- */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* ---- Shape ---- */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-full: 9999px;
+
+  --e1: 0 1px 2px rgb(16 24 40 / 0.06);
+  --e2: 0 4px 16px rgb(16 24 40 / 0.08);
+  --e3: 0 12px 40px rgb(16 24 40 / 0.16);
+
+  /* ---- Depth ---- */
+  --z-sticky: 100; --z-dropdown: 200; --z-backdrop: 300; --z-modal: 310; --z-toast: 400;
+
+  /* ---- Motion ----
+     Exponential ease-out curves only. No bounce, no elastic: they draw
+     attention to the animation instead of to the thing being animated. */
+  --ease-out:       cubic-bezier(0.25, 1, 0.5, 1);    /* quart — general */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);   /* snappier */
+  --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);    /* decisive, for reveals */
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms; --dur-reveal: 520ms;
+
+  /* ---- Layout ---- */
+  --w-content: 1160px;
+  --w-prose: 70ch;
+
+  /* ---- Category hues ----
+     Used for dots, bars and tinted fills. For text, pass through --chip-ink,
+     which darkens the hue until it clears 4.5:1. */
+  --cat-early: #12805D;
+  --cat-elementary: #185FA5;
+  --cat-secondary: #5B51C2;
+  --cat-camps: #B33F68;
+  --cat-haredi: #6B6A63;
+  --cat-edu-general: #5F5E5A;
+  --cat-training: #8A5A00;
+  --cat-breaks: #8A6A17;
+  --cat-dream: #C24F27;
+  --cat-social: #8A5A00;
+  --cat-meaningful: #12805D;
+  --cat-movements: #4A7318;
+  --cat-prep: #5B51C2;
+  --cat-recreation: #B33F68;
+  --cat-youth-general: #885511;
+
+  /* ---- Legacy aliases (kept so existing components keep working) ---- */
   --education-primary: var(--edu);
   --education-primary-dark: var(--edu-d);
   --education-primary-darker: var(--edu-dd);
   --education-light: var(--edu-l);
   --education-lighter: var(--edu-ll);
-
-  /* מחלקת הנוער */
-  --youth: #D85A30; --youth-d: #993C1D;
-  --youth-l: #F5C4B3; --youth-ll: #FAECE7;
   --youth-primary: var(--youth);
   --youth-primary-dark: var(--youth-d);
   --youth-light: var(--youth-l);
   --youth-lighter: var(--youth-ll);
-
-  /* תושבים / הורים */
-  --parent: #1D9E75; --parent-d: #0F6E56; --parent-dd: #04342C;
-  --parent-l: #9FE1CB; --parent-ll: #E1F5EE;
   --parent-primary: var(--parent);
   --parent-primary-dark: var(--parent-d);
   --parent-primary-darker: var(--parent-dd);
   --parent-light: var(--parent-l);
   --parent-lighter: var(--parent-ll);
-
-  /* בוט */
-  --bot: #7F77DD; --bot-d: #534AB7; --bot-ll: #EEEDFE;
   --bot-primary: var(--bot);
   --bot-dark: var(--bot-d);
   --bot-lighter: var(--bot-ll);
-
-  /* ניטרליים */
-  --ink: #1A1A1A; --ink2: #3F3F44; --ink3: #74747c; --ink4: #a8a8b0;
-  --paper: #FAFAF7; --paper2: #F4F4F0;
-  --line: rgba(26,26,26,0.10);
-  --surface: #FFFFFF;
-  /* legacy aliases */
   --bg-primary: var(--surface);
   --bg-secondary: var(--paper2);
   --text-primary: var(--ink);
   --text-secondary: var(--ink2);
   --text-tertiary: var(--ink3);
   --border: var(--line);
-
-  /* accent — שימוש מינימלי */
-  --accent: #FFD23F;
-
-  /* רדיוסים */
-  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-full: 9999px;
-
-  /* גופנים */
-  --font: 'Heebo', system-ui, sans-serif;
-  --font-display: 'Rubik', 'Heebo', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-
-  /* legacy */
-  --success: var(--parent);
-  --warning: #BA7517;
-  --danger: #C0392B;
-  --info: var(--edu);
-
-  /* קטגוריות חינוך */
-  --cat-early: #1D9E75;
-  --cat-elementary: #185FA5;
-  --cat-secondary: #7F77DD;
-  --cat-camps: #D4537E;
-  --cat-haredi: #888780;
-  --cat-edu-general: #5F5E5A;
-  --cat-training: #BA7517;
-  --cat-breaks: #E8B454;
-  /* קטגוריות נוער */
-  --cat-dream: #D85A30;
-  --cat-social: #BA7517;
-  --cat-meaningful: #1D9E75;
-  --cat-movements: #639922;
-  --cat-prep: #7F77DD;
-  --cat-recreation: #D4537E;
-  --cat-youth-general: #885511;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-full: var(--r-full);
+  /* One family carries everything now; these resolve to it so older call
+     sites that ask for a display or mono face don't reintroduce a second font. */
+  --font-display: var(--font);
+  --font-mono: var(--font);
 }
 
 * { box-sizing: border-box; }
 
 html {
   direction: rtl;
+  /* Lets `height: 0 → auto` animate, so disclosure panels don't need a
+     measured max-height. Inherited, so declaring it once covers the app. */
+  interpolate-size: allow-keywords;
 }
 
 body {
@@ -101,138 +151,875 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font);
+  font-size: var(--t-body);
+  line-height: 1.6;
+  font-feature-settings: 'tnum';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography helpers */
-.disp { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.025em; line-height: 1.0; }
-.eyebrow {
-  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink3);
-}
-.num { font-family: var(--font-mono); font-feature-settings: 'tnum'; letter-spacing: -0.02em; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { text-wrap: pretty; }
 
-/* RTL utilities */
+/* Inline-styled buttons still inherit the family and the press feedback. */
+button { font-family: inherit; }
+img { max-width: 100%; }
+
+/* =====================================================================
+   Focus — one visible ring everywhere. Never remove without replacing.
+   ===================================================================== */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+:focus:not(:focus-visible) { outline: none; }
+
+/* Hidden by clipping, not by a -9999px offset. In RTL the inline start is
+   the right edge, so an offset element sits *past* it and stretches the
+   scrollable width — the page then scrolls sideways on every route. */
+.skip-link {
+  position: absolute; top: 0; inset-inline-start: 0;
+  z-index: var(--z-toast);
+  background: var(--ink); color: #fff;
+  border-radius: 0 0 var(--r-md) 0;
+  font-size: var(--t-sm); font-weight: 600; text-decoration: none;
+  white-space: nowrap;
+  /* Padding is zeroed while hidden: with border-box the box can't shrink
+     below its own padding, so a padded 1px box is still 32px wide — and at
+     the RTL start edge those 32px become horizontal page scroll. */
+  width: 1px; height: 1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%);
+}
+.skip-link:focus {
+  width: auto; height: auto; padding: var(--s3) var(--s4);
+  overflow: visible; clip-path: none;
+}
+
+/* Available to a screen reader, invisible on screen. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* =====================================================================
+   Typography helpers
+   ===================================================================== */
+.disp { font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.num  { font-feature-settings: 'tnum'; letter-spacing: -0.01em; }
+.prose { max-width: var(--w-prose); }
+
+/* Hebrew has no uppercase — the old tracked-Latin eyebrow is retired.
+   Kept as a plain small label so existing call sites degrade gracefully. */
+.eyebrow {
+  font-size: var(--t-xs); font-weight: 600;
+  letter-spacing: 0; text-transform: none; color: var(--ink3);
+}
+
 .rtl { direction: rtl; }
 .ltr { direction: ltr; }
 
-/* Smooth transitions */
-button { transition: background .15s, transform .1s, border-color .15s; font-family: inherit; }
-button:active { transform: scale(0.98); }
+/* Truncation */
+.clamp-1, .clamp-2, .clamp-3 {
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+}
+.clamp-1 { -webkit-line-clamp: 1; }
+.clamp-2 { -webkit-line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; }
 
-/* Soft blob — radial-blur background element */
-.softblob {
-  position: absolute; border-radius: 50%; filter: blur(48px);
-  opacity: 0.35; pointer-events: none;
+/* =====================================================================
+   Buttons — one shape, every state.
+   ===================================================================== */
+.btn, .btn-v3 {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  min-height: 44px; padding: 10px var(--s4);
+  border-radius: var(--r-md);
+  font-family: var(--font); font-size: var(--t-sm); font-weight: 600;
+  border: 1px solid var(--line2); background: var(--surface); color: var(--ink);
+  cursor: pointer; text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
+}
+.btn:hover, .btn-v3:hover { background: var(--paper2); }
+.btn:active, .btn-v3:active { transform: scale(0.98); }
+.btn[disabled], .btn-v3[disabled], .btn[aria-disabled="true"] {
+  background: var(--paper2); color: var(--ink3);
+  border-color: var(--line); cursor: not-allowed; transform: none;
 }
 
-/* Tag system */
-.tag {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border-radius: 99px;
-  font-size: 11px; font-weight: 500;
+.btn.sm, .btn-v3.sm { min-height: 40px; padding: 8px var(--s3); font-size: var(--t-xs); }
+/* On touch these are primary controls — filter chips, card actions — and
+   the 44px floor applies to them the same as to anything else. */
+@media (pointer: coarse) {
+  .btn.sm, .btn-v3.sm { min-height: 44px; padding: 10px var(--s4); }
+}
+.btn.lg, .btn-v3.lg { min-height: 52px; padding: 14px var(--s5); font-size: var(--t-body); }
+
+.btn.primary, .btn-v3.primary { background: var(--ink);    color: #fff; border-color: var(--ink); }
+.btn.primary:hover, .btn-v3.primary:hover { background: #0F1620; }
+.btn.edu,     .btn-v3.edu     { background: var(--edu);    color: #fff; border-color: var(--edu); }
+.btn.edu:hover, .btn-v3.edu:hover { background: var(--edu-d); }
+.btn.youth,   .btn-v3.youth   { background: var(--youth);  color: #fff; border-color: var(--youth); }
+.btn.youth:hover, .btn-v3.youth:hover { background: var(--youth-d); }
+.btn.parent,  .btn-v3.parent  { background: var(--parent); color: #fff; border-color: var(--parent); }
+.btn.parent:hover, .btn-v3.parent:hover { background: var(--parent-d); }
+.btn.danger,  .btn-v3.danger  { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.ghost,   .btn-v3.ghost   { background: transparent; border-color: transparent; }
+.btn.ghost:hover, .btn-v3.ghost:hover { background: var(--paper2); }
+
+.btn[data-loading="true"] { color: transparent; position: relative; pointer-events: none; }
+.btn[data-loading="true"]::after {
+  content: ''; position: absolute; width: 16px; height: 16px;
+  border: 2px solid currentColor; border-top-color: transparent;
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+  color: var(--ink2);
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* =====================================================================
+   Chips / tags — colour is never the only signal, the label always shows.
+   --chip-c is the category hue; --chip-ink darkens it until it reads.
+   ===================================================================== */
+.chip, .tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: var(--r-full);
+  font-size: var(--t-xs); font-weight: 600;
   background: var(--paper2); color: var(--ink2);
-  border: 0.5px solid var(--line);
+  border: 1px solid var(--line);
+  white-space: nowrap;
 }
-.tag.dot::before { content:''; width:6px; height:6px; border-radius:50%; background: currentColor; opacity:0.7; }
-.tag.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.tag.edu { background: var(--edu-ll); color: var(--edu-d); border-color: var(--edu-l); }
-.tag.youth { background: var(--youth-ll); color: var(--youth-d); border-color: var(--youth-l); }
+.chip[style*="--chip-c"] {
+  color: var(--chip-ink, var(--ink2));
+  background: color-mix(in oklab, var(--chip-c) 12%, #fff);
+  border-color: color-mix(in oklab, var(--chip-c) 28%, #fff);
+}
+.chip.dot::before, .tag.dot::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--chip-c, currentColor);
+}
+.tag.solid  { background: var(--ink); color: #fff; border-color: var(--ink); }
+.tag.edu    { background: var(--edu-ll);    color: var(--edu-d);    border-color: var(--edu-l); }
+.tag.youth  { background: var(--youth-ll);  color: var(--youth-d);  border-color: var(--youth-l); }
 .tag.parent { background: var(--parent-ll); color: var(--parent-d); border-color: var(--parent-l); }
-.tag.bot { background: var(--bot-ll); color: var(--bot-d); }
-.tag.danger { background: #FFEDEB; color: #B33020; border-color: #F7C2BB; }
+.tag.bot    { background: var(--bot-ll);    color: var(--bot-d);    border-color: var(--bot-ll); }
+.tag.danger { background: var(--danger-ll); color: var(--danger);   border-color: #F5C6C2; }
 .tag.live::before { animation: pulse-dot 2s infinite; }
-@keyframes pulse-dot { 0%,100%{opacity:0.4} 50%{opacity:1} }
+@keyframes pulse-dot { 0%, 100% { opacity: 0.35 } 50% { opacity: 1 } }
 
-/* Buttons */
-.btn-v3 {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 9px 16px; border-radius: 10px;
-  font-family: var(--font); font-size: 13px; font-weight: 500;
-  border: 0.5px solid var(--line); background: var(--surface);
-  color: var(--ink); cursor: pointer;
-  transition: background .15s, transform .1s, border-color .15s;
-}
-.btn-v3:hover { background: var(--paper2); }
-.btn-v3.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.btn-v3.primary:hover { background: #2c2c30; }
-.btn-v3.edu { background: var(--edu); color:#fff; border-color: var(--edu); }
-.btn-v3.edu:hover { background: var(--edu-d); }
-.btn-v3.youth { background: var(--youth); color:#fff; border-color: var(--youth); }
-.btn-v3.youth:hover { background: var(--youth-d); }
-.btn-v3.parent { background: var(--parent); color:#fff; border-color: var(--parent); }
-.btn-v3.parent:hover { background: var(--parent-d); }
-.btn-v3.ghost { background: transparent; border-color: transparent; }
+/* =====================================================================
+   Fields
+   ===================================================================== */
+.f-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s3); }
+.f-label { font-size: var(--t-sm); font-weight: 600; color: var(--ink2); }
+.f-help  { font-size: var(--t-xs); color: var(--ink3); }
+.f-error { font-size: var(--t-xs); font-weight: 600; color: var(--danger); }
 
-/* Form fields */
-.f-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-.f-label { font-size: 11px; font-weight: 500; color: var(--ink3); }
-.f-input {
-  padding: 10px 12px; border-radius: 10px;
-  border: 0.5px solid var(--line); background: var(--surface);
-  font-family: var(--font); font-size: 13px; color: var(--ink); outline: none;
-  transition: border-color .15s, box-shadow .15s;
+.f-input, input[type="text"], input[type="email"], input[type="search"],
+input[type="date"], input[type="time"], input[type="number"], textarea, select {
+  padding: 11px var(--s3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  color: var(--ink);
+  outline: none;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
-.f-input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(26,26,26,0.08); }
+.f-input::placeholder, input::placeholder, textarea::placeholder { color: var(--ink3); }
+.f-input:focus, input:focus, textarea:focus, select:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  outline: none;
+}
+.f-input[aria-invalid="true"] { border-color: var(--danger); }
+.f-input:disabled, input:disabled, textarea:disabled {
+  background: var(--paper2); color: var(--ink3); cursor: not-allowed;
+}
 
-/* Mobile improvements */
-@media (max-width: 768px) {
-  body { font-size: 15px; }
-  .gantt-scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .modal-mobile-full {
-    max-width: 100% !important; margin: 0 !important;
-    border-radius: 0 !important; min-height: 100vh;
-  }
-  /* כפתורים גדולים יותר במובייל */
-  .btn-v3 { padding: 11px 18px; font-size: 14px; }
-  /* שדות קלט גדולים יותר */
-  .f-input { padding: 12px 14px; font-size: 16px; }
-  /* תגיות יותר ברורות */
-  .tag { font-size: 12px; padding: 4px 10px; }
-  /* תצוגה גדולה יותר */
-  .disp { line-height: 1.05; }
+/* =====================================================================
+   Surfaces
+   ===================================================================== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e1);
 }
+
+.card-link {
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.card-link:hover { border-color: var(--line2); box-shadow: var(--e2); }
+
+.section-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s3); margin-bottom: var(--s3);
+}
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: var(--z-sticky);
+}
+.site-header-inner {
+  max-width: 780px; margin: 0 auto;
+  padding: var(--s3) var(--s4);
+  display: flex; align-items: center; gap: var(--s3);
+}
+
+/* =====================================================================
+   Event card — the shared unit across home, calendar and search.
+   --chip-c is set per card to the category hue.
+   ===================================================================== */
+.ev {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e1);
+  overflow: hidden;
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.ev:hover { border-color: var(--line2); box-shadow: var(--e2); }
+.ev:has(.ev-main:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ev-main:focus-visible { outline: none; }
+
+.ev-main {
+  display: flex; align-items: flex-start; gap: var(--s3);
+  width: 100%; padding: var(--s4);
+  background: none; border: none; text-align: start; cursor: pointer;
+  color: inherit; font: inherit;
+}
+.ev-main > .ev-toggle { align-self: center; }
+
+/* Title claims the room; the time holds the trailing edge and never wraps. */
+.ev-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s3); flex-wrap: wrap;
+}
+
+.ev-date {
+  flex-shrink: 0; width: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: var(--s2) 0;
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--chip-c, var(--ink3)) 10%, #fff);
+  color: color-mix(in oklab, var(--chip-c, var(--ink)) 72%, #000);
+}
+.ev-date-num { font-size: 1.25rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.ev-date-mon { font-size: 0.6875rem; font-weight: 600; }
+/* The Hebrew day sits under the Gregorian one — the two calendars a
+   family actually runs on, in the same block. */
+.ev-date-heb { font-size: 0.625rem; font-weight: 600; opacity: 0.72; margin-top: 1px; }
+
+.ev-body { flex: 1; min-width: 0; }
+.ev-name {
+  font-size: var(--t-h3); font-weight: 700; line-height: 1.3;
+  color: var(--ink); margin: 0; flex: 1 1 auto; min-width: 0;
+}
+.ev-when {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0; flex-shrink: 0; white-space: nowrap;
+  font-size: var(--t-sm); font-weight: 700; color: var(--ink2);
+}
+.ev-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--chip-c, var(--ink3));
+}
+.ev-meta .chip.ev-live {
+  color: var(--parent-d); background: var(--parent-ll);
+  border-color: var(--parent-l);
+}
+/* Static dot. A pulsing indicator on every in-progress event turned the
+   list into a field of blinking lights. */
+.chip.ev-live::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--parent); flex-shrink: 0;
+}
+.ev-desc {
+  margin: 8px 0 0; font-size: var(--t-sm); font-weight: 400;
+  color: var(--ink2); line-height: 1.55;
+}
+.ev-meta {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 10px 0 0; padding: 0; list-style: none;
+}
+.ev-meta .chip.ev-cat {
+  color: color-mix(in oklab, var(--chip-c) 72%, #000);
+  background: color-mix(in oklab, var(--chip-c) 10%, #fff);
+  border-color: color-mix(in oklab, var(--chip-c) 26%, #fff);
+}
+.ev-toggle {
+  flex-shrink: 0; width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--paper2); color: var(--ink2);
+  transition: transform var(--dur-slow) var(--ease-out), background var(--dur-fast);
+}
+.ev-main:hover .ev-toggle { background: var(--line); }
+.ev[data-open="true"] .ev-toggle { transform: rotate(180deg); }
+.ev-toggle svg { display: block; }
+
+/* Expand to `height: auto` — enabled by `interpolate-size` on :root, so no
+   JS measurement and no hardcoded max-height that clips long descriptions.
+   Browsers without it simply snap open: content is never hidden, only the
+   animation is lost. */
+.ev-panel {
+  height: 0;
+  overflow: hidden;
+  transition: height var(--dur-slow) var(--ease-out);
+}
+.ev[data-open="true"] .ev-panel { height: auto; }
+/* No fade on the panel contents: the height reveal carries it, and an
+   opacity that depends on a transition completing is one more way to
+   ship blank. */
+.ev-panel-body {
+  padding: var(--s3) var(--s4) var(--s4);
+  border-top: 1px solid var(--line);
+}
+.ev-poster {
+  width: 100%; max-height: 320px; object-fit: cover;
+  border-radius: var(--r-md); display: block; margin-bottom: var(--s3);
+}
+.ev-detail { font-size: var(--t-sm); color: var(--ink2); margin: 0 0 var(--s3); }
+.ev-detail-label { font-weight: 600; color: var(--ink); }
+.ev-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 @media (max-width: 480px) {
-  body { font-size: 14px; }
-  /* מסמך נושא — מתאים את עצמו */
-  h1 { font-size: 24px !important; line-height: 1.15 !important; }
-  h2 { font-size: 20px !important; }
-  h3 { font-size: 17px !important; }
+  .ev-main { padding: var(--s3); gap: var(--s3); }
+  .ev-name { font-size: var(--t-body); }
 }
 
-/* Skeleton loading */
+/* =====================================================================
+   Today band — the page's anchor.
+   Deep green rather than another white card: the answer to "what's on"
+   should not look like the chrome around it.
+   ===================================================================== */
+.today-band {
+  background: var(--parent-dd);
+  color: #fff;
+}
+.today-band-inner {
+  max-width: 780px; margin: 0 auto;
+  padding: var(--s5) var(--s4) var(--s4);
+}
+.today-greet {
+  font-size: var(--t-sm); font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);   /* 5.2:1 on the band */
+  margin: 0;
+}
+.today-date {
+  font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em;
+  line-height: 1.2; margin: 2px 0 0;
+}
+.today-hebrew {
+  font-size: var(--t-sm); font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);   /* 7.8:1 */
+  margin: 4px 0 0;
+}
+.today-holiday {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: var(--s3);
+  padding: 4px 12px; border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: var(--t-xs); font-weight: 600;
+}
+
+/* ---- Week strip ---- */
+.wk {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 4px; margin-top: var(--s4);
+}
+/* Entrances use @starting-style, not keyframes with a 0-opacity `from`.
+   The resting state is fully visible, so if the transition never runs —
+   hidden tab, print, headless render, a browser that bails — the content
+   is simply there. Motion enhances; it never gates visibility.
+   `translate`/`scale` are used as independent properties so the entrance
+   and the press feedback don't fight over `transform`. */
+.wk-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 9px 2px 8px; min-height: 62px;
+  border: 1px solid transparent; border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff; cursor: pointer;
+  font: inherit;
+  translate: none;
+  transition:
+    translate var(--dur-reveal) var(--ease-out-expo) calc(var(--i, 0) * 40ms),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+@starting-style {
+  .wk-cell { translate: 0 8px; }
+}
+.wk-cell:hover { background: rgba(255, 255, 255, 0.16); }
+.wk-cell:active { scale: 0.96; }
+.wk-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wk-cell[data-empty="true"] { opacity: 0.55; }
+.wk-cell[data-today="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+.wk-dow {
+  font-size: 0.6875rem; font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+.wk-cell[data-today="true"] .wk-dow { color: #fff; }
+.wk-num { font-size: 1rem; font-weight: 600; line-height: 1; }
+.wk-dots { display: flex; gap: 3px; min-height: 6px; align-items: center; }
+.wk-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor;
+}
+.wk-more { font-size: 0.625rem; font-weight: 700; opacity: 0.85; }
+.wk-holiday {
+  width: 100%; text-align: center;
+  font-size: 0.625rem; font-weight: 600; color: rgba(255, 255, 255, 0.72);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.today-top { display: flex; flex-direction: column; }
+
+.wk-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s2); margin-top: var(--s4);
+}
+
+/* Wide: the date anchors the start, the week control the end, so the band
+   isn't a wide field with everything crammed against one edge. */
+@media (min-width: 640px) {
+  .today-top {
+    flex-direction: row; align-items: flex-end;
+    justify-content: space-between; gap: var(--s5);
+  }
+  .today-head { min-width: 0; }
+  .wk-nav {
+    margin-top: 0; flex: 0 0 auto; width: 270px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: var(--r-md); padding: 4px;
+  }
+}
+.wk-nav-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent; color: #fff; cursor: pointer;
+  transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-out);
+}
+.wk-nav-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.wk-nav-btn:active { transform: scale(0.94); }
+.wk-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wk-nav-label {
+  flex: 1; text-align: center; min-width: 0;
+  font-size: var(--t-sm); font-weight: 700;
+}
+.wk-nav-sub {
+  display: block; font-size: var(--t-xs); font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ---- Directional swap when the week changes ----
+   Enters from the side you're travelling toward. Same visible-by-default
+   contract as the entrances above. */
+.week-swap {
+  translate: none;
+  transition: translate var(--dur-slow) var(--ease-out-expo);
+}
+@starting-style {
+  .week-swap[data-dir="fwd"]  { translate: -16px 0; }
+  .week-swap[data-dir="back"] { translate: 16px 0; }
+}
+
+/* =====================================================================
+   Week rail — this week at a glance.
+   A swipeable strip, never an auto-rotating carousel: rotation would put
+   most of the week behind a timer. Everything here also appears in the
+   list below, so the rail is a second way in, not the only one.
+   ===================================================================== */
+.rail { margin-bottom: var(--s6); }
+.rail-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s3); margin-bottom: var(--s3);
+}
+.rail-title { font-size: var(--t-h3); font-weight: 600; margin: 0; }
+.rail-nav { display: flex; gap: 6px; }
+.rail-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line2); background: var(--surface);
+  color: var(--ink2); cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast);
+}
+.rail-btn:hover:not(:disabled) { background: var(--paper2); color: var(--ink); }
+.rail-btn:disabled { opacity: 0.35; cursor: default; }
+/* Pointer-only affordance: touch users swipe, and the buttons would just
+   eat room that the tiles use better. */
+@media (pointer: coarse) { .rail-nav { display: none; } }
+
+.rail-track {
+  display: flex; gap: var(--s3);
+  list-style: none; margin: 0; padding: 0 0 var(--s2);
+  overflow-x: auto; overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  scrollbar-width: none;
+  /* Without this the tiles' width still counts toward the *document's*
+     scrollable area, so the whole page scrolls sideways alongside the rail
+     — and in RTL that drags the layout off its start edge. Verified: the
+     tiles do fit their own boxes, so this contains the scroller rather
+     than hiding a content overflow. Also isolates paint while swiping. */
+  contain: paint;
+}
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-item { flex: 0 0 auto; scroll-snap-align: start; width: 232px; }
+@media (max-width: 480px) { .rail-item { width: 76vw; max-width: 280px; } }
+
+.rail-card {
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  padding: 0; overflow: hidden;
+  background: var(--surface); color: inherit; font: inherit; text-align: start;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease-out),
+              translate var(--dur) var(--ease-out);
+}
+.rail-card:hover { border-color: var(--line2); translate: 0 -2px; }
+.rail-card:active { translate: 0; }
+
+.rail-art {
+  position: relative; display: block;
+  aspect-ratio: 4 / 3; overflow: hidden;
+  background: color-mix(in oklab, var(--chip-c) 7%, var(--paper2));
+}
+.rail-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* No poster: the date becomes the artwork, in the category's own colour. */
+.rail-fallback {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  color: color-mix(in oklab, var(--chip-c) 72%, #000);
+}
+.rail-fb-day { font-size: 2rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.rail-fb-mon { font-size: var(--t-sm); font-weight: 600; }
+.rail-fb-heb { font-size: var(--t-xs); font-weight: 500; opacity: 0.7; margin-top: 2px; }
+
+.rail-live {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: var(--r-full);
+  background: var(--parent-dd); color: #fff;
+  font-size: 0.6875rem; font-weight: 600;
+}
+
+.rail-body { display: block; padding: var(--s3) var(--s3) var(--s4); }
+.rail-when {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--t-xs); font-weight: 600; color: var(--ink2);
+}
+.rail-when::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chip-c); flex-shrink: 0;
+}
+.rail-name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--t-sm); font-weight: 600; line-height: 1.35;
+  color: var(--ink); margin-top: 3px;
+}
+.rail-place {
+  display: block; font-size: var(--t-xs); color: var(--ink3);
+  margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-track { scroll-behavior: auto; }
+}
+
+/* =====================================================================
+   Timeline — the week view's event layout.
+   One spine per day with a node per event, and the time promoted to the
+   headline: the hour is what a parent scans for, so it gets the weight
+   the card layout gave to the name.
+   Values baked from the accepted variant (spine: line, time 1.55rem,
+   category tint on).
+   ===================================================================== */
+.tl-list {
+  position: relative;
+  display: grid; gap: var(--s5);
+  padding-inline-start: 22px;
+}
+.tl-list::before {
+  content: ''; position: absolute;
+  inset-block: 10px; inset-inline-start: 5px;
+  width: 1px; background: var(--line2);
+}
+.tl-item { position: relative; }
+.tl-node {
+  position: absolute; inset-inline-start: -21px; top: 9px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--chip-c, var(--ink3));
+  transition: scale var(--dur) var(--ease-out);
+}
+.tl-item:hover .tl-node { scale: 1.25; }
+
+.tl-main {
+  display: block; width: 100%; padding: 0;
+  background: none; border: none; text-align: start;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.tl-head { display: flex; align-items: baseline; gap: var(--s3); }
+.tl-time {
+  flex: 1; min-width: 0;
+  font-size: 1.25rem; font-weight: 700; line-height: 1.15;
+  letter-spacing: -0.02em; font-feature-settings: 'tnum';
+  color: var(--ink);
+}
+.tl-toggle {
+  flex-shrink: 0; width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--paper2); color: var(--ink2);
+  transition: transform var(--dur-slow) var(--ease-out), background var(--dur-fast);
+}
+.tl-main:hover .tl-toggle { background: var(--line); }
+.tl-item[data-open="true"] .tl-toggle { transform: rotate(180deg); }
+.tl-toggle svg { display: block; }
+
+.tl-name {
+  font-size: var(--t-body); font-weight: 600; line-height: 1.35;
+  margin: 5px 0 0; color: var(--ink);
+}
+.tl-desc {
+  font-size: var(--t-sm); color: var(--ink2);
+  margin: 5px 0 0; max-width: 56ch;
+}
+.tl-meta {
+  display: flex; flex-wrap: wrap; gap: 0 7px;
+  margin: 10px 0 0; padding: 0; list-style: none;
+}
+/* Plain text with separators rather than a row of pills: four bordered
+   capsules per event was most of the page's visual noise. */
+.tl-meta li {
+  font-size: var(--t-xs); font-weight: 500; color: var(--ink3);
+  white-space: nowrap;
+}
+.tl-meta li + li::before {
+  content: '·'; margin-inline-end: 7px; color: var(--ink4);
+}
+.tl-meta .tl-cat {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-weight: 600; color: var(--ink2);
+}
+.tl-meta .tl-cat::after {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chip-c); flex-shrink: 0;
+}
+.tl-meta .tl-now { color: var(--parent-d); font-weight: 600; }
+
+.tl-panel {
+  height: 0; overflow: hidden;
+  transition: height var(--dur-slow) var(--ease-out);
+}
+.tl-item[data-open="true"] .tl-panel { height: auto; }
+.tl-panel-body { padding-top: var(--s3); }
+
+@media (max-width: 480px) {
+  .tl-time { font-size: 1.125rem; }
+}
+
+/* =====================================================================
+   Day heading
+   ===================================================================== */
+.day-head {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: var(--s2); margin-bottom: var(--s3);
+}
+.day-head-name { font-size: var(--t-h3); font-weight: 600; margin: 0; }
+.day-head-date { font-size: var(--t-sm); font-weight: 500; color: var(--ink3); }
+.day-head-today {
+  font-size: var(--t-xs); font-weight: 600; color: var(--parent-d);
+  background: var(--parent-ll); border: 1px solid var(--parent-l);
+  padding: 1px 10px; border-radius: var(--r-full);
+}
+.day-head-rel {
+  font-size: var(--t-xs); font-weight: 500; color: var(--ink3);
+}
+.day-head-holiday {
+  font-size: var(--t-xs); font-weight: 600; color: var(--ink2);
+}
+.day-head-rule { flex: 1; min-width: 20px; height: 1px; background: var(--line); }
+
+/* =====================================================================
+   Upcoming list — rows, not cards. A list of dates is a list.
+   ===================================================================== */
+.upcoming {
+  list-style: none; margin: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  overflow: hidden; background: var(--surface);
+}
+.upcoming li + li { border-top: 1px solid var(--line); }
+.upcoming-row {
+  display: flex; align-items: center; gap: var(--s3);
+  width: 100%; min-height: 60px; padding: var(--s3) var(--s4);
+  background: none; border: none; cursor: pointer;
+  text-align: start; color: inherit; font: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.upcoming-row:hover { background: var(--paper2); }
+.upcoming-row:hover .upcoming-date { color: var(--parent-d); }
+.upcoming-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.upcoming-main { flex: 1; min-width: 0; }
+.upcoming-name { display: block; font-weight: 600; font-size: var(--t-sm); }
+.upcoming-sub {
+  display: block; font-size: var(--t-xs); color: var(--ink3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upcoming-when { flex-shrink: 0; text-align: end; }
+.upcoming-date {
+  display: block; font-size: var(--t-sm); font-weight: 700;
+  transition: color var(--dur-fast);
+}
+.upcoming-rel { display: block; font-size: var(--t-xs); color: var(--ink3); }
+
+/* =====================================================================
+   Wide link — one committed row instead of a grid of look-alike cards.
+   ===================================================================== */
+.wide-link {
+  display: flex; align-items: center; gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--parent-l); border-radius: var(--r-lg);
+  background: var(--parent-ll); color: var(--parent-dd);
+  text-decoration: none;
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+.wide-link:hover { background: #D3EFE4; border-color: var(--parent); }
+.wide-link-text { flex: 1; min-width: 0; }
+.wide-link-title { display: block; font-size: var(--t-h3); font-weight: 700; }
+.wide-link-sub { display: block; font-size: var(--t-sm); margin-top: 3px; opacity: 0.85; }
+.wide-link-arrow {
+  flex-shrink: 0; width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--parent); color: #fff;
+  font-size: 1.05rem;
+  transition: transform var(--dur-slow) var(--ease-out-expo);
+}
+.wide-link:hover .wide-link-arrow { transform: translateX(-4px); }
+
+.quiet-offer {
+  margin: var(--s4) 0 0;
+  font-size: var(--t-sm); color: var(--ink2);
+}
+.quiet-offer a { color: var(--parent-d); font-weight: 600; }
+
+/* =====================================================================
+   Quiet week — the designed empty state.
+   ===================================================================== */
+.quiet-week {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: var(--s7) var(--s4);
+  border: 1px dashed var(--line2); border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.quiet-glyph { width: 64px; height: 56px; color: var(--ink3); }
+.quiet-glyph-mark {
+  transform-origin: 43px 35.5px;
+  animation: mark-breathe 3.2s var(--ease-out) infinite;
+}
+@keyframes mark-breathe {
+  0%, 100% { transform: scale(1);    opacity: 0.9; }
+  50%      { transform: scale(1.22); opacity: 1; }
+}
+.quiet-week-title { font-size: var(--t-h3); font-weight: 700; margin: var(--s3) 0 0; }
+.quiet-week-sub { font-size: var(--t-sm); color: var(--ink2); margin: 6px 0 0; max-width: 42ch; }
+.quiet-week-actions {
+  display: flex; gap: var(--s2); flex-wrap: wrap;
+  justify-content: center; margin-top: var(--s4);
+}
+
+/* ---- List rhythm ---- */
+.stagger > * {
+  translate: none;
+  transition: translate var(--dur-reveal) var(--ease-out-expo) calc(var(--i, 0) * 45ms);
+}
+@starting-style {
+  .stagger > * { translate: 0 10px; }
+}
+
+/* =====================================================================
+   Loading
+   ===================================================================== */
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
+  0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #f0f0eb 25%, #fafaf7 50%, #f0f0eb 75%);
+  background: linear-gradient(90deg, var(--paper2) 25%, var(--paper) 50%, var(--paper2) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* === Landing page responsive === */
-.landing-topbar { padding: 18px 36px; }
-.landing-hero   { padding: 60px 60px 36px; }
-.landing-entries { padding: 8px 60px 80px; }
-.landing-footer { padding: 13px 36px; }
-
-@media (max-width: 768px) {
-  .landing-topbar { padding: 14px 18px; }
-  .landing-hero   { padding: 32px 18px 24px; }
-  .landing-entries { padding: 8px 18px 60px; }
-  .landing-footer { padding: 14px 18px; font-size: 10px !important; gap: 10px !important; }
-  .landing-footer span:not(:first-child):not(:last-child) { display: none; }
+/* A scroller whose last item is sliced off reads as a bug. Fading the
+   trailing edge says "there's more this way" instead. */
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
 }
 
-@media (max-width: 480px) {
-  .landing-topbar { padding: 12px 16px; }
-  .landing-hero   { padding: 28px 16px 20px; }
-  .landing-entries { padding: 8px 16px 50px; }
+/* Horizontal scrollers must not push the page sideways.
+   Grid and flex children default to min-width:auto, and `fieldset` refuses to
+   shrink below its content at all — without these, a wide chip row widens its
+   whole ancestor chain and the body scrolls horizontally. */
+.scroll-x {
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  min-width: 0; max-width: 100%;
+}
+/* The UA stylesheet sets `min-inline-size: min-content` on fieldset, which
+   `min-width: 0` alone does not defeat. Left alone, a fieldset wrapping a chip
+   row refuses to shrink and drags its whole grid track past the viewport. */
+fieldset { min-width: 0; min-inline-size: 0; }
+
+/* Any grid whose children might contain a scroller: cap the track so an
+   intrinsically wide child scrolls instead of widening the page. */
+.grid-safe { grid-template-columns: minmax(0, 1fr); }
+.gantt-scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* =====================================================================
+   Entrance — content is visible by default; this only enhances.
+   ===================================================================== */
+/* =====================================================================
+   Responsive — structural, not fluid type.
+   ===================================================================== */
+@media (max-width: 768px) {
+  .modal-mobile-full {
+    max-width: 100% !important; margin: 0 !important;
+    border-radius: 0 !important; min-height: 100dvh;
+  }
+}
+
+/* =====================================================================
+   Reduced motion — every animation has an alternative.
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    /* Zeroing the delay matters as much as the duration: the staggered
+       entrances start at opacity 0, so a surviving delay would leave
+       content invisible for a beat and then snap it in. */
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton { animation: none; background: var(--paper2); }
+  .quiet-glyph-mark { animation: none; }
 }

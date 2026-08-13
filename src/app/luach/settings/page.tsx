@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fetchProfile, upsertProfile, getCurrentUser, signOutResident, INTEREST_AREAS, GRADES, type ParentProfile, type Child } from "@/lib/parent";
+import { loadProfile, saveProfile, clearProfile, INTEREST_AREAS, GRADES, type ParentProfile, type Child } from "@/lib/parent";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -12,17 +12,12 @@ export default function SettingsPage() {
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      const user = await getCurrentUser();
-      if (!active) return;
-      if (!user) { router.push("/luach/login"); return; }
-      const p = await fetchProfile();
-      if (!active) return;
-      if (!p) { router.push("/luach/onboarding"); return; }
-      setProfile(p);
-    })();
-    return () => { active = false; };
+    const p = loadProfile();
+    if (!p) { router.push("/luach/onboarding"); return; }
+    // Reading localStorage has to happen after mount — doing it during render
+    // would make the prerendered HTML and the hydrated tree disagree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProfile(p);
   }, [router]);
 
   if (!profile) return null;
@@ -32,30 +27,31 @@ export default function SettingsPage() {
     setProfile({ ...profile, [key]: value });
   }
 
-  async function handleSave() {
+  function handleSave() {
     if (!profile) return;
-    const res = await upsertProfile(profile);
-    if (res.ok) {
+    try {
+      saveProfile(profile);
+      setSaveError("");
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
-    } else {
-      setSaveError("שמירה נכשלה: " + (res.error || "שגיאה"));
+    } catch {
+      setSaveError("לא הצלחנו לשמור בדפדפן. ייתכן שגלישה פרטית מונעת זאת.");
     }
   }
 
-  async function handleReset() {
-    if (!confirm("להתנתק מהחשבון?")) return;
-    await signOutResident();
+  function handleReset() {
+    if (!confirm("למחוק את ההעדפות שנשמרו במכשיר הזה?")) return;
+    clearProfile();
     router.push("/luach");
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#fafaf7", padding: "16px" }}>
+    <div style={{ minHeight: "100vh", background: "var(--paper)", padding: "16px" }}>
       <div style={{ maxWidth: 600, margin: "0 auto" }}>
         <Link href="/luach/my" style={{ fontSize: 12, color: "var(--text-tertiary)", textDecoration: "none" }}>
           → חזרה ללוח האישי
         </Link>
-        <h1 style={{ fontSize: 22, fontWeight: 500, margin: "8px 0 24px", color: "#04342C" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 500, margin: "8px 0 24px", color: "var(--parent-dd)" }}>
           ⚙️ הגדרות
         </h1>
 

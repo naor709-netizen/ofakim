@@ -1,6 +1,15 @@
 "use client";
 
-import { supabase } from "./supabase";
+/**
+ * Resident personalization — device-local, no account.
+ *
+ * Residents never sign in: the calendar is public information and a login
+ * wall on it is a bug. The preference lives in this browser only, which
+ * also means the city never holds a list of children's names.
+ *
+ * (The old `parent_profiles` table is left in place but unused. See the
+ * note at the end of schema-v2-auth-rls.sql.)
+ */
 
 export interface Child {
   id: string;
@@ -42,162 +51,40 @@ export const INTEREST_AREAS = [
   { id: "family",      label: "אירועי משפחה",    icon: "👨‍👩‍👧" },
 ];
 
-const LOCAL_KEY = "ofakim-parent-profile";
+const STORAGE_KEY = "ofakim-parent-profile";
 
-type DbRow = {
-  user_id: string;
-  email: string | null;
-  family_name: string;
-  neighborhood: string | null;
-  children: Child[];
-  interests: string[];
-  notifications: ParentProfile["notifications"];
-  phone: string | null;
+export const EMPTY_PROFILE: ParentProfile = {
+  familyName: "",
+  neighborhood: "",
+  children: [],
+  interests: [],
+  notifications: { whatsapp: true, emailWeekly: true, reminders: false },
 };
 
-function rowToProfile(r: DbRow): ParentProfile {
-  return {
-    familyName: r.family_name,
-    neighborhood: r.neighborhood ?? "",
-    children: r.children ?? [],
-    interests: r.interests ?? [],
-    notifications: r.notifications ?? { whatsapp: true, emailWeekly: true, reminders: false },
-    email: r.email ?? undefined,
-    phone: r.phone ?? undefined,
-  };
-}
-
-export async function getParentUser() {
-  const { data } = await supabase.auth.getUser();
-  return data.user;
-}
-
-export async function loadProfile(): Promise<ParentProfile | null> {
-  const user = await getParentUser();
-  if (!user) return null;
-  const { data, error } = await supabase
-    .from("parent_profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (error || !data) return null;
-  return rowToProfile(data as DbRow);
-}
-
-export async function saveProfile(profile: ParentProfile): Promise<{ error: string | null }> {
-  const user = await getParentUser();
-  if (!user) return { error: "not-authenticated" };
-  const { error } = await supabase
-    .from("parent_profiles")
-    .upsert({
-      user_id:       user.id,
-      email:         profile.email ?? user.email ?? null,
-      family_name:   profile.familyName,
-      neighborhood:  profile.neighborhood || null,
-      children:      profile.children,
-      interests:     profile.interests,
-      notifications: profile.notifications,
-      phone:         profile.phone || null,
-    }, { onConflict: "user_id" });
-  return { error: error?.message ?? null };
-}
-
-export async function clearProfile(): Promise<void> {
-  const user = await getParentUser();
-  if (!user) return;
-  await supabase.from("parent_profiles").delete().eq("user_id", user.id);
-}
-
-export async function signOutParent() {
-  await supabase.auth.signOut();
-}
-
-export function readLocalDraft(): ParentProfile | null {
+export function loadProfile(): ParentProfile | null {
   if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem(LOCAL_KEY);
+  const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try {
+    const parsed = JSON.parse(raw) as Partial<ParentProfile>;
+    return { ...EMPTY_PROFILE, ...parsed };
+  } catch {
+    // Corrupted entry helps nobody — drop it rather than crash the page.
+    localStorage.removeItem(STORAGE_KEY);
+    return null;
+  }
 }
 
-export function clearLocalDraft() {
+export function saveProfile(profile: ParentProfile): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem(LOCAL_KEY);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
 }
 
-export async function migrateLocalDraftIfAny(): Promise<boolean> {
-  const draft = readLocalDraft();
-  if (!draft) return false;
-  const existing = await loadProfile();
-  if (existing) { clearLocalDraft(); return false; }
-  const { error } = await saveProfile(draft);
-  if (!error) clearLocalDraft();
-  return !error;
+export function clearProfile(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(STORAGE_KEY);
 }
 
-// =====================================================
-// Supabase — authoritative storage per logged-in resident
-// =====================================================
-type DbProfile = {
-  user_id: string;
-  family_name: string;
-  neighborhood: string | null;
-  children: Child[];
-  interests: string[];
-  notifications: ParentProfile["notifications"];
-  email: string | null;
-  phone: string | null;
-};
-
-function fromDb(row: DbProfile): ParentProfile {
-  return {
-    familyName:    row.family_name,
-    neighborhood:  row.neighborhood ?? "",
-    children:      row.children ?? [],
-    interests:     row.interests ?? [],
-    notifications: row.notifications ?? { whatsapp: true, emailWeekly: true, reminders: false },
-    email:         row.email ?? undefined,
-    phone:         row.phone ?? undefined,
-  };
-}
-
-export async function getCurrentUser() {
-  const { data } = await supabase.auth.getUser();
-  return data.user;
-}
-
-export async function fetchProfile(): Promise<ParentProfile | null> {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  const { data, error } = await supabase
-    .from("parent_profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (error || !data) return null;
-  const profile = fromDb(data as DbProfile);
-  saveProfile(profile); // sync local cache
-  return profile;
-}
-
-export async function upsertProfile(profile: ParentProfile): Promise<{ ok: boolean; error?: string }> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "not_authenticated" };
-  const { error } = await supabase.from("parent_profiles").upsert({
-    user_id:       user.id,
-    family_name:   profile.familyName,
-    neighborhood:  profile.neighborhood || null,
-    children:      profile.children,
-    interests:     profile.interests,
-    notifications: profile.notifications,
-    email:         profile.email || user.email || null,
-    phone:         profile.phone || null,
-  }, { onConflict: "user_id" });
-  if (error) return { ok: false, error: error.message };
-  saveProfile(profile);
-  return { ok: true };
-}
-
-export async function signOutResident() {
-  await supabase.auth.signOut();
-  clearProfile();
+export function hasProfile(): boolean {
+  return loadProfile() !== null;
 }
